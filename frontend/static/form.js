@@ -9,7 +9,7 @@
   const centro = temPonto ? [parseFloat(lat.value), parseFloat(lng.value)] : padrao;
   const mapa = L.map("mapa-form", { scrollWheelZoom: false }).setView(centro, temPonto ? 17 : zoomPadrao);
   const corPino = L.divIcon({ className: "pino", iconSize: [18, 18], iconAnchor: [9, 9], html: '<span style="background:#ff385c"></span>' });
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19, attribution: "&copy; OpenStreetMap",
   }).addTo(mapa);
   let marcador = null;

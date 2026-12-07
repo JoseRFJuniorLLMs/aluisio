@@ -59,17 +59,21 @@
   const faixaDe = (p, escala) => ESCALAS[escala].faixas.find((f) => f.testa(p));
 
   // ---------------------------------------------------------------- mapa base
-  const ruas = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  const ruas = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19, attribution: "&copy; OpenStreetMap",
   });
-  const claro = L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-    maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO",
-  });
-  const satelite = L.tileLayer(
-    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    { maxZoom: 19, attribution: "Imagens &copy; Esri" });
+  // Todos sem chave de API (OpenStreetMap e Esri).
+  const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+  const claro = L.layerGroup([
+    L.tileLayer(ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 16, attribution: "&copy; Esri" }),
+    L.tileLayer(ESRI + "Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 16 }),
+  ]);
+  const satelite = L.layerGroup([
+    L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 18, attribution: "Imagens &copy; Esri" }),
+    L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 18 }),
+  ]);
   const mapa = L.map("mapa-geral", {
-    layers: [claro], fullscreenControl: true,
+    layers: [ruas], fullscreenControl: true,
     fullscreenControlOptions: { title: "Tela cheia", titleCancel: "Sair da tela cheia" },
   });
   const elMapa = document.getElementById("mapa-geral");
@@ -85,7 +89,7 @@
     return b;
   };
   btnCidade.addTo(mapa);
-  L.control.layers({ "Mapa claro": claro, "Ruas": ruas, "Satélite": satelite }, null, { position: "topright" }).addTo(mapa);
+  L.control.layers({ "Ruas": ruas, "Claro": claro, "Satélite": satelite }, null, { position: "topright" }).addTo(mapa);
   L.control.scale({ imperial: false }).addTo(mapa);
 
   // Legenda também dentro do mapa (aparece em tela cheia)

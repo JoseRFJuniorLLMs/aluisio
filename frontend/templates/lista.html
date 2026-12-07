@@ -16,9 +16,38 @@
   {% if q %}<a class="limpar" href="{{ url_for('lista') }}">Limpar</a>{% endif %}
   <button class="btn btn-redondo" title="Buscar"><i data-lucide="search" class="icone"></i></button>
 </form>
-<p class="mudo contagem">{{ dados.total }} pessoa(s){% if q %} encontradas para “{{ q }}”{% endif %}</p>
+<div class="barra-lista">
+  <p class="mudo">{{ dados.total }} pessoa(s){% if q %} encontradas para “{{ q }}”{% endif %}</p>
+  <div class="segmentado segmentado-p" role="group" aria-label="Modo de exibição">
+    <a href="{{ url_for('lista', q=q or None, pagina=dados.pagina if dados.pagina > 1 else None, modo='cards') }}" class="{{ 'ativo' if modo == 'cards' }}" title="Ver em cards"><i data-lucide="layout-grid" class="icone icone-p"></i>Cards</a>
+    <a href="{{ url_for('lista', q=q or None, pagina=dados.pagina if dados.pagina > 1 else None, modo='lista') }}" class="{{ 'ativo' if modo == 'lista' }}" title="Ver em lista"><i data-lucide="list" class="icone icone-p"></i>Lista</a>
+  </div>
+</div>
 
-{% if dados.itens %}
+{% if dados.itens and modo == 'lista' %}
+<section class="lista-linhas">
+  <div class="linha linha-cabecalho">
+    <span></span><span>Nome</span><span>Telefone</span><span>CPF</span><span>Título</span><span>Bairro</span>
+    <span class="num">Ajudas</span><span class="num">Total</span><span>Última</span>
+  </div>
+  {% for p in dados.itens %}
+  <div class="linha" onclick="location.href='{{ url_for('detalhe', pessoa_id=p.id) }}'">
+    <span class="linha-foto">
+      {% if p.tem_foto %}<img src="{{ url_for('foto', pessoa_id=p.id) }}" alt="" loading="lazy">
+      {% else %}<span class="iniciais {{ p.nome|grad }}">{{ p.nome|iniciais }}</span>{% endif %}
+    </span>
+    <span class="linha-nome"><a href="{{ url_for('detalhe', pessoa_id=p.id) }}">{{ p.nome }}</a><small>{{ [p.bairro, p.cidade]|select|join(' · ') }}</small></span>
+    <span class="linha-tel">{{ p.telefone|telefone or '—' }} {{ whats(p.telefone, p.nome) }}</span>
+    <span data-rotulo="CPF">{{ p.cpf|cpf }}</span>
+    <span data-rotulo="Título">{{ p.titulo_eleitor|titulo or '—' }}</span>
+    <span data-rotulo="Bairro">{{ p.bairro or '—' }}</span>
+    <span class="num" data-rotulo="Ajudas"><span class="chip">{{ p.total_ajudas }}</span></span>
+    <span class="num linha-valor" data-rotulo="Total">{{ p.valor_total|reais }}</span>
+    <span data-rotulo="Última">{{ p.ultima_ajuda|data or '—' }}</span>
+  </div>
+  {% endfor %}
+</section>
+{% elif dados.itens %}
 <section class="cards">
   {% for p in dados.itens %}
   <article class="card-pessoa" onclick="location.href='{{ url_for('detalhe', pessoa_id=p.id) }}'">

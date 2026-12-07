@@ -234,6 +234,10 @@ def sair():
 def lista():
     q = request.args.get("q", "").strip()
     pagina = request.args.get("pagina", 1, type=int)
+    # Modo de exibição (cards ou lista): lembrado na sessão
+    if request.args.get("modo") in ("cards", "lista"):
+        session["modo_lista"] = request.args["modo"]
+    modo = session.get("modo_lista", "cards")
     try:
         dados = api("GET", "/api/pessoas", params={"q": q, "pagina": pagina, "tamanho": 24}).json()
         resumo = api("GET", "/api/resumo").json()
@@ -241,7 +245,7 @@ def lista():
         flash(e.detalhe, "erro")
         dados = {"itens": [], "total": 0, "pagina": 1, "paginas": 1}
         resumo = None
-    return render_template("lista.html", dados=dados, q=q, resumo=resumo)
+    return render_template("lista.html", dados=dados, q=q, resumo=resumo, modo=modo)
 
 
 @app.route("/pessoas/nova", methods=["GET", "POST"])

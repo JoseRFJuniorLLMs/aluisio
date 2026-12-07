@@ -263,3 +263,33 @@ input[type=file] { padding: .6rem; background: var(--fundo-2); }
 
 .botao-cidade { display: grid !important; place-items: center; width: 34px; height: 34px; background: #fff; font-size: 18px; font-weight: 700; color: var(--texto) !important; text-decoration: none !important; }
 .botao-cidade:hover { background: var(--fundo-2); }
+
+/* ------------------------------------------------------------ alternar cards / lista */
+.barra-lista { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0 0 1.4rem; }
+.barra-lista p { margin: 0; }
+.segmentado-p { width: auto; }
+.segmentado a { display: inline-flex; align-items: center; gap: .35rem; padding: .5rem 1rem; border-radius: 999px; font-weight: 600; font-size: .88rem; color: var(--texto-2); }
+.segmentado a.ativo { background: #fff; color: var(--texto); box-shadow: var(--sombra-leve); }
+
+/* ------------------------------------------------------------ modo lista */
+.lista-linhas { border: 1px solid var(--linha); border-radius: var(--raio-g); overflow: hidden; box-shadow: var(--sombra-leve); background: #fff; }
+.linha { display: grid; grid-template-columns: 52px minmax(180px, 2fr) 190px 130px 130px minmax(100px, 1fr) 70px 120px 95px;
+  gap: .9rem; align-items: center; padding: .75rem 1.2rem; border-top: 1px solid var(--linha); cursor: pointer; transition: background .12s; font-size: .92rem; }
+.linha:first-child { border-top: 0; }
+.linha:hover { background: #fafafa; }
+.linha-cabecalho { cursor: default; background: var(--fundo-2) !important; font-size: .75rem; font-weight: 650; color: var(--mudo); text-transform: uppercase; letter-spacing: .04em; padding-top: .7rem; padding-bottom: .7rem; }
+.linha-foto img, .linha-foto .iniciais { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: .95rem; }
+.linha-nome { display: flex; flex-direction: column; min-width: 0; }
+.linha-nome a { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linha-nome a:hover { text-decoration: underline; }
+.linha-nome small { color: var(--mudo); font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linha-tel { display: flex; align-items: center; gap: .5rem; white-space: nowrap; }
+.linha-tel .whats { width: 30px; height: 30px; }
+.linha-valor { font-weight: 650; white-space: nowrap; }
+.chip { display: inline-block; min-width: 30px; text-align: center; background: var(--coral-claro); color: var(--coral-esc); font-weight: 700; border-radius: 999px; padding: .1rem .55rem; font-size: .82rem; }
+@media (max-width: 1100px) {
+  .linha-cabecalho { display: none; }
+  .linha { grid-template-columns: 52px 1fr auto; grid-template-areas: "foto nome valor" "foto tel tel"; row-gap: .25rem; }
+  .linha-foto { grid-area: foto; } .linha-nome { grid-area: nome; } .linha-valor { grid-area: valor; } .linha-tel { grid-area: tel; }
+  .linha > span[data-rotulo]:not(.linha-valor) { display: none; }
+}

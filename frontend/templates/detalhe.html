@@ -115,7 +115,7 @@
 <script>
   const pt = [{{ p.latitude }}, {{ p.longitude }}];
   const m = L.map("mapa-pessoa", { scrollWheelZoom: false }).setView(pt, 16);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO"}).addTo(m);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "&copy; OpenStreetMap"}).addTo(m);
   L.marker(pt, { icon: L.divIcon({ className: "pino", iconSize: [18, 18], html: '<span style="background:#ff385c"></span>' }) }).addTo(m);
 </script>
 {% endif %}
