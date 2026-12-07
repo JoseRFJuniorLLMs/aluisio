@@ -1,0 +1,15 @@
+[Unit]
+Description=Aluisio - Frontend web (Flask)
+After=network.target aluisio-api.service
+
+[Service]
+User=aluisio
+Group=aluisio
+WorkingDirectory=/opt/aluisio/frontend
+EnvironmentFile=/opt/aluisio/frontend/.env
+ExecStart=/opt/aluisio/venv/bin/gunicorn --bind 127.0.0.1:8111 --workers 2 app:app
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Mapa{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="">
+{% endblock %}
+{% block corpo %}
+<div class="cabecalho-secao">
+  <h1>Mapa das pessoas atendidas</h1>
+  <span class="mudo">{{ pontos|length }} pessoa(s) com localização</span>
+</div>
+<div id="mapa-geral" class="mapa mapa-grande"></div>
+{% if not pontos %}<p class="mudo">Ninguém tem localização ainda. Marque o local no cadastro da pessoa.</p>{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
+<script id="dados-mapa" type="application/json">{{ pontos|tojson }}</script>
+<script>
+  const pontos = JSON.parse(document.getElementById("dados-mapa").textContent);
+  const m = L.map("mapa-geral").setView([-14.2, -51.9], 4);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "&copy; OpenStreetMap"}).addTo(m);
+  const grupo = L.markerClusterGroup();
+  const brl = new Intl.NumberFormat("pt-BR", {style: "currency", currency: "BRL"});
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  pontos.forEach((p) => {
+    const html = `<strong><a href="/pessoas/${p.id}">${esc(p.nome)}</a></strong><br>` +
+      (p.bairro ? esc(p.bairro) + "<br>" : "") +
+      `${p.total_ajudas} ajuda(s) · ${brl.format(Number(p.valor_total))}`;
+    grupo.addLayer(L.marker([p.latitude, p.longitude]).bindPopup(html));
+  });
+  m.addLayer(grupo);
+  if (pontos.length) m.fitBounds(grupo.getBounds(), {padding: [30, 30], maxZoom: 16});
+</script>
+{% endblock %}

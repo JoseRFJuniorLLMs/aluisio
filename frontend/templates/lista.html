@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block corpo %}
+{% if resumo %}
+<section class="indicadores">
+  <div><strong>{{ resumo.pessoas }}</strong><span>pessoas</span></div>
+  <div><strong>{{ resumo.ajudas }}</strong><span>ajudas registradas</span></div>
+  <div><strong>{{ resumo.valor_total|reais }}</strong><span>valor total</span></div>
+  <div><strong>{{ resumo.com_localizacao }}</strong><span>no mapa</span></div>
+</section>
+{% endif %}
+
+<form class="busca" method="get">
+  <input name="q" value="{{ q }}" placeholder="Buscar por CPF, título de eleitor ou nome" autofocus>
+  <button class="btn">Buscar</button>
+  {% if q %}<a href="{{ url_for('lista') }}">Limpar</a>{% endif %}
+</form>
+
+<p class="mudo">{{ dados.total }} resultado(s){% if q %} para “{{ q }}”{% endif %}</p>
+
+<div class="tabela-wrap">
+<table class="tabela">
+  <thead>
+    <tr><th></th><th>Nome</th><th>CPF</th><th>Título</th><th>Bairro</th><th class="num">Ajudas</th><th class="num">Total</th><th>Última</th></tr>
+  </thead>
+  <tbody>
+  {% for p in dados.itens %}
+    <tr onclick="location.href='{{ url_for('detalhe', pessoa_id=p.id) }}'">
+      <td class="mini-foto">
+        {% if p.tem_foto %}<img src="{{ url_for('foto', pessoa_id=p.id) }}" alt="" loading="lazy">
+        {% else %}<span class="avatar">{{ p.nome[:1] }}</span>{% endif %}
+      </td>
+      <td><a href="{{ url_for('detalhe', pessoa_id=p.id) }}">{{ p.nome }}</a></td>
+      <td>{{ p.cpf|cpf }}</td>
+      <td>{{ p.titulo_eleitor|titulo }}</td>
+      <td>{{ p.bairro or '' }}</td>
+      <td class="num">{{ p.total_ajudas }}</td>
+      <td class="num">{{ p.valor_total|reais }}</td>
+      <td>{{ p.ultima_ajuda|data }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="vazio">Nenhuma pessoa encontrada.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if dados.paginas > 1 %}
+<nav class="paginacao">
+  {% if dados.pagina > 1 %}<a href="{{ url_for('lista', q=q, pagina=dados.pagina-1) }}">‹ Anterior</a>{% endif %}
+  <span>Página {{ dados.pagina }} de {{ dados.paginas }}</span>
+  {% if dados.pagina < dados.paginas %}<a href="{{ url_for('lista', q=q, pagina=dados.pagina+1) }}">Próxima ›</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Cadastro de Atendimentos{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {% if session.get('logado') %}
+  <header class="topo">
+    <a class="marca" href="{{ url_for('lista') }}">Atendimentos do Gabinete</a>
+    <nav>
+      <a href="{{ url_for('lista') }}">Pessoas</a>
+      <a href="{{ url_for('mapa') }}">Mapa</a>
+      <a class="btn btn-sm" href="{{ url_for('nova_pessoa') }}">+ Nova pessoa</a>
+      <form method="post" action="{{ url_for('sair') }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="link">Sair</button>
+      </form>
+    </nav>
+  </header>
+  {% endif %}
+  <main class="conteudo">
+    {% for cat, msg in get_flashed_messages(with_categories=true) %}
+      <div class="aviso aviso-{{ cat }}">{{ msg }}</div>
+    {% endfor %}
+    {% block corpo %}{% endblock %}
+  </main>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
