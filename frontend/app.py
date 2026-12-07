@@ -245,7 +245,11 @@ def lista():
         flash(e.detalhe, "erro")
         dados = {"itens": [], "total": 0, "pagina": 1, "paginas": 1}
         resumo = None
-    return render_template("lista.html", dados=dados, q=q, resumo=resumo, modo=modo)
+    try:
+        aniv_hoje = api("GET", "/api/aniversariantes", params={"periodo": "hoje"}).json()
+    except ErroAPI:
+        aniv_hoje = []
+    return render_template("lista.html", dados=dados, q=q, resumo=resumo, modo=modo, aniv_hoje=aniv_hoje)
 
 
 @app.route("/pessoas/nova", methods=["GET", "POST"])
@@ -354,6 +358,23 @@ def excluir_ajuda(ajuda_id):
     except ErroAPI as e:
         flash(e.detalhe, "erro")
     return redirect(url_for("detalhe", pessoa_id=pessoa_id) + "#historico" if pessoa_id else url_for("lista"))
+
+
+PERIODOS = {"hoje": "Hoje", "semana": "Próximos 7 dias", "mes": "Próximos 30 dias"}
+
+
+@app.get("/aniversariantes")
+@login_obrigatorio
+def aniversariantes():
+    periodo = request.args.get("periodo", "hoje")
+    if periodo not in PERIODOS:
+        periodo = "hoje"
+    try:
+        lista = api("GET", "/api/aniversariantes", params={"periodo": periodo}).json()
+    except ErroAPI as e:
+        flash(e.detalhe, "erro")
+        lista = []
+    return render_template("aniversariantes.html", lista=lista, periodo=periodo, periodos=PERIODOS)
 
 
 @app.get("/mapa")

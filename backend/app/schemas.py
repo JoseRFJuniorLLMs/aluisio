@@ -157,3 +157,18 @@ class Resumo(BaseModel):
     ajudas: int
     valor_total: Decimal
     com_localizacao: int
+
+
+class Aniversariante(BaseModel):
+    id: int
+    nome: str
+    data_nascimento: date
+    aniversario: date
+    dias_para: int
+    idade: int
+    telefone: str | None
+    bairro: str | None
+    cidade: str | None
+    tem_foto: bool
+    total_ajudas: int
+    valor_total: Decimal

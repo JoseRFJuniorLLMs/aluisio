@@ -293,3 +293,30 @@ input[type=file] { padding: .6rem; background: var(--fundo-2); }
   .linha-foto { grid-area: foto; } .linha-nome { grid-area: nome; } .linha-valor { grid-area: valor; } .linha-tel { grid-area: tel; }
   .linha > span[data-rotulo]:not(.linha-valor) { display: none; }
 }
+
+/* ------------------------------------------------------------ aniversariantes */
+.faixa-aniv { display: flex; align-items: center; gap: .9rem; padding: .9rem 1.2rem; margin-bottom: 1.4rem; border-radius: var(--raio);
+  background: linear-gradient(90deg, #fff0f3, #fff7ed); border: 1px solid #ffd6de; }
+.faixa-aniv .bolha { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--coral); flex: none; box-shadow: var(--sombra-leve); }
+.faixa-aniv > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.faixa-acao { display: inline-flex; align-items: center; gap: .2rem; font-weight: 650; color: var(--coral-esc); white-space: nowrap; }
+.lista-aniv { display: flex; flex-direction: column; gap: .9rem; }
+.aniv { display: grid; grid-template-columns: 64px 64px 1fr auto; gap: 1.1rem; align-items: center; padding: 1rem 1.2rem;
+  background: #fff; border: 1px solid var(--linha); border-radius: var(--raio-g); box-shadow: var(--sombra-leve); cursor: pointer; transition: box-shadow .15s; }
+.aniv:hover { box-shadow: var(--sombra); }
+.aniv-hoje { border-color: #ffc2cd; background: linear-gradient(90deg, #fff5f7, #fff 40%); }
+.aniv-data { text-align: center; border-radius: var(--raio-p); background: var(--fundo-2); padding: .45rem 0; }
+.aniv-hoje .aniv-data { background: var(--coral); color: #fff; }
+.aniv-data strong { display: block; font-size: 1.5rem; line-height: 1.1; }
+.aniv-data span { font-size: .75rem; text-transform: uppercase; font-weight: 650; letter-spacing: .05em; }
+.aniv-foto img, .aniv-foto .iniciais { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 1.3rem; }
+.aniv-nome { font-weight: 650; font-size: 1.05rem; }
+.aniv-nome:hover { text-decoration: underline; }
+.aniv-info { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; margin-top: .25rem; font-size: .92rem; }
+.aniv-acao .whats-btn { white-space: nowrap; }
+@media (max-width: 760px) {
+  .aniv { grid-template-columns: 56px 1fr; }
+  .aniv-foto { display: none; }
+  .aniv-acao { grid-column: 1 / -1; }
+  .aniv-acao .whats-btn, .aniv-acao .btn { width: 100%; }
+}

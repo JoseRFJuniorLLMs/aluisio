@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=4">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=5">
   {% block head %}{% endblock %}
 </head>
 <body{% block body_classe %}{% endblock %}>
@@ -18,6 +18,7 @@
     <nav>
       <a class="nav-link{% if pagina_atual in ('lista', 'detalhe', 'editar_pessoa') %} ativo{% endif %}" href="{{ url_for('lista') }}"><i data-lucide="users" class="icone"></i><span>Pessoas</span></a>
       <a class="nav-link{% if pagina_atual == 'mapa' %} ativo{% endif %}" href="{{ url_for('mapa') }}"><i data-lucide="map" class="icone"></i><span>Mapa</span></a>
+      <a class="nav-link{% if pagina_atual == 'aniversariantes' %} ativo{% endif %}" href="{{ url_for('aniversariantes') }}"><i data-lucide="cake" class="icone"></i><span>Aniversários</span></a>
       <a class="btn btn-sm" href="{{ url_for('nova_pessoa') }}"><i data-lucide="plus" class="icone icone-p"></i><span>Nova pessoa</span></a>
       <form method="post" action="{{ url_for('sair') }}" class="inline">
         <input type="hidden" name="csrf" value="{{ csrf }}">

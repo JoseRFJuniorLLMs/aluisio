@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_whatsapp.html" import botao as whats %}
+{% block titulo %}Aniversariantes{% endblock %}
+{% block corpo %}
+<div class="cabecalho-secao">
+  <div>
+    <h1>Aniversariantes</h1>
+    <p class="mudo" style="margin:-.8rem 0 0">Entre em contato e mande os parabéns pelo WhatsApp.</p>
+  </div>
+  <div class="segmentado segmentado-p" role="group" aria-label="Período">
+    {% for chave, rotulo in periodos.items() %}
+    <a href="{{ url_for('aniversariantes', periodo=chave) }}" class="{{ 'ativo' if periodo == chave }}">{{ rotulo }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+{% set com_tel = lista|selectattr('telefone')|list %}
+<section class="indicadores">
+  <div class="indicador"><span class="bolha"><i data-lucide="cake" class="icone"></i></span><div><strong>{{ lista|length }}</strong><span>aniversariante(s) · {{ periodos[periodo]|lower }}</span></div></div>
+  <div class="indicador"><span class="bolha"><i data-lucide="message-circle" class="icone"></i></span><div><strong>{{ com_tel|length }}</strong><span>com telefone para contato</span></div></div>
+</section>
+
+{% if lista %}
+<section class="lista-aniv">
+  {% for a in lista %}
+  {% set primeiro = a.nome.split(' ')[0] %}
+  {% set msg = 'Olá, ' ~ primeiro ~ '! Hoje é o seu aniversário e o gabinete não podia deixar de lembrar. Parabéns pelos seus ' ~ a.idade ~ ' anos! Muita saúde, paz e felicidades.' if a.dias_para == 0
+       else 'Olá, ' ~ primeiro ~ '! O gabinete lembrou do seu aniversário no dia ' ~ (a.aniversario|data)[:5] ~ '. Desejamos muita saúde, paz e felicidades!' %}
+  <article class="aniv{% if a.dias_para == 0 %} aniv-hoje{% endif %}" onclick="location.href='{{ url_for('detalhe', pessoa_id=a.id) }}'">
+    <div class="aniv-data">
+      <strong>{{ (a.aniversario|data)[:2] }}</strong>
+      <span>{{ ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][(a.aniversario[5:7]|int) - 1] }}</span>
+    </div>
+    <div class="aniv-foto">
+      {% if a.tem_foto %}<img src="{{ url_for('foto', pessoa_id=a.id) }}" alt="" loading="lazy">
+      {% else %}<span class="iniciais {{ a.nome|grad }}">{{ a.nome|iniciais }}</span>{% endif %}
+    </div>
+    <div class="aniv-corpo">
+      <a class="aniv-nome" href="{{ url_for('detalhe', pessoa_id=a.id) }}">{{ a.nome }}</a>
+      <div class="aniv-info">
+        <span class="chip">{% if a.dias_para == 0 %}Hoje{% elif a.dias_para == 1 %}Amanhã{% else %}Em {{ a.dias_para }} dias{% endif %}</span>
+        faz <strong>{{ a.idade }} anos</strong>
+        {% if a.bairro %}<span class="mudo">· {{ a.bairro }}</span>{% endif %}
+      </div>
+      <div class="aniv-info mudo"><i data-lucide="phone" class="icone icone-p"></i>{{ a.telefone|telefone or 'Sem telefone' }}
+        {% if a.total_ajudas %} · {{ a.total_ajudas }} ajuda(s), {{ a.valor_total|reais }}{% endif %}</div>
+    </div>
+    <div class="aniv-acao">
+      {% if a.telefone|whatsapp %}
+        {{ whats(a.telefone, a.nome, 'Dar parabéns', msg) }}
+      {% else %}
+        <a class="btn btn-claro btn-sm" href="{{ url_for('editar_pessoa', pessoa_id=a.id) }}" onclick="event.stopPropagation()">Cadastrar telefone</a>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% else %}
+<div class="vazio-grande">
+  <i data-lucide="cake" class="icone"></i>
+  <p>Ninguém faz aniversário {{ 'hoje' if periodo == 'hoje' else 'neste período' }}.</p>
+  {% if periodo == 'hoje' %}<a class="btn btn-sec" href="{{ url_for('aniversariantes', periodo='semana') }}">Ver os próximos 7 dias</a>{% endif %}
+</div>
+{% endif %}
+<p class="mudo" style="margin-top:1.5rem">Só aparecem pessoas com data de nascimento cadastrada.</p>
+{% endblock %}

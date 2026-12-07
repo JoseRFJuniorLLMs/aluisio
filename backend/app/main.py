@@ -4,6 +4,8 @@ import secrets
 import threading
 import time
 import uuid
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
@@ -308,6 +310,45 @@ def pontos_mapa(db: Session = Depends(get_db)):
             for p in sem
         ],
     )
+
+
+def _aniversario_em(nasc: date, ano: int) -> date:
+    try:
+        return nasc.replace(year=ano)
+    except ValueError:  # 29/02 em ano que não é bissexto
+        return date(ano, 2, 28)
+
+
+@app.get("/api/aniversariantes", response_model=list[schemas.Aniversariante], dependencies=[api])
+def aniversariantes(
+    periodo: str = Query(default="hoje", pattern="^(hoje|semana|mes)$"),
+    db: Session = Depends(get_db),
+):
+    hoje = datetime.now(ZoneInfo(settings.fuso)).date()
+    if periodo == "hoje":
+        fim = hoje
+    elif periodo == "semana":
+        fim = hoje + timedelta(days=6)
+    else:
+        fim = hoje + timedelta(days=30)
+    pessoas = db.scalars(select(models.Pessoa).where(models.Pessoa.data_nascimento.is_not(None))).all()
+    totais = _totais(db, [p.id for p in pessoas])
+    lista = []
+    for p in pessoas:
+        dia = _aniversario_em(p.data_nascimento, hoje.year)
+        if dia < hoje:
+            dia = _aniversario_em(p.data_nascimento, hoje.year + 1)
+        if dia > fim:
+            continue
+        n, valor, ultima = totais.get(p.id, (0, Decimal("0"), None))
+        lista.append(schemas.Aniversariante(
+            id=p.id, nome=p.nome, data_nascimento=p.data_nascimento, aniversario=dia,
+            dias_para=(dia - hoje).days, idade=dia.year - p.data_nascimento.year,
+            telefone=p.telefone, bairro=p.bairro, cidade=p.cidade, tem_foto=bool(p.foto_arquivo),
+            total_ajudas=n, valor_total=valor,
+        ))
+    lista.sort(key=lambda a: (a.dias_para, a.nome))
+    return lista
 
 
 @app.get("/api/resumo", response_model=schemas.Resumo, dependencies=[api])

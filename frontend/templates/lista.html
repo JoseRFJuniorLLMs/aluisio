@@ -1,6 +1,14 @@
 {% extends "base.html" %}
 {% from "_whatsapp.html" import botao as whats %}
 {% block corpo %}
+{% if aniv_hoje %}
+<a class="faixa-aniv" href="{{ url_for('aniversariantes') }}">
+  <span class="bolha"><i data-lucide="cake" class="icone"></i></span>
+  <span><strong>{{ aniv_hoje|length }} aniversariante{{ 's' if aniv_hoje|length > 1 }} hoje:</strong>
+    {{ aniv_hoje|map(attribute='nome')|map('truncate', 30)|join(', ') }}</span>
+  <span class="faixa-acao">Mandar parabéns<i data-lucide="chevron-right" class="icone icone-p"></i></span>
+</a>
+{% endif %}
 {% if resumo %}
 <section class="indicadores">
   <div class="indicador"><span class="bolha"><i data-lucide="users" class="icone"></i></span><div><strong>{{ resumo.pessoas }}</strong><span>pessoas cadastradas</span></div></div>

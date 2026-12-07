@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     # Cidade do gabinete: usada quando o cadastro não informa cidade.
     cidade_padrao: str = "Eirunepé"
     uf_padrao: str = "AM"
+    fuso: str = "America/Eirunepe"
 
 
 settings = Settings()
