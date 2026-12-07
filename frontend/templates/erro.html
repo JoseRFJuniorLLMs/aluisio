@@ -1,4 +1,8 @@
 {% extends "base.html" %}
 {% block corpo %}
-<div class="cartao"><p>{{ msg }}</p><a href="{{ url_for('lista') }}">Voltar à lista</a></div>
+<div class="vazio-grande">
+  <i data-lucide="circle-alert" class="icone"></i>
+  <p>{{ msg }}</p>
+  <a class="btn btn-sec" href="{{ url_for('lista') }}">Voltar à lista</a>
+</div>
 {% endblock %}

@@ -3,31 +3,39 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block titulo %}Cadastro de Atendimentos{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <meta name="theme-color" content="#ff385c">
+  <title>{% block titulo %}Atendimentos do Gabinete{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3">
   {% block head %}{% endblock %}
 </head>
-<body>
+<body{% block body_classe %}{% endblock %}>
   {% if session.get('logado') %}
   <header class="topo">
-    <a class="marca" href="{{ url_for('lista') }}">Atendimentos do Gabinete</a>
+    <a class="marca" href="{{ url_for('lista') }}"><i data-lucide="heart-handshake" class="icone"></i><span>Gabinete</span></a>
     <nav>
-      <a href="{{ url_for('lista') }}">Pessoas</a>
-      <a href="{{ url_for('mapa') }}">Mapa</a>
-      <a class="btn btn-sm" href="{{ url_for('nova_pessoa') }}">+ Nova pessoa</a>
+      <a class="nav-link{% if pagina_atual in ('lista', 'detalhe', 'editar_pessoa') %} ativo{% endif %}" href="{{ url_for('lista') }}"><i data-lucide="users" class="icone"></i><span>Pessoas</span></a>
+      <a class="nav-link{% if pagina_atual == 'mapa' %} ativo{% endif %}" href="{{ url_for('mapa') }}"><i data-lucide="map" class="icone"></i><span>Mapa</span></a>
+      <a class="btn btn-sm" href="{{ url_for('nova_pessoa') }}"><i data-lucide="plus" class="icone icone-p"></i><span>Nova pessoa</span></a>
       <form method="post" action="{{ url_for('sair') }}" class="inline">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="link">Sair</button>
+        <button class="nav-link link-sair" title="Sair" style="border:0;background:none;cursor:pointer;font:inherit"><i data-lucide="log-out" class="icone"></i></button>
       </form>
     </nav>
   </header>
   {% endif %}
+  {% block pagina %}
   <main class="conteudo">
     {% for cat, msg in get_flashed_messages(with_categories=true) %}
-      <div class="aviso aviso-{{ cat }}">{{ msg }}</div>
+      <div class="aviso aviso-{{ cat }}"><i data-lucide="{{ 'circle-check' if cat == 'ok' else 'circle-alert' }}" class="icone"></i>{{ msg }}</div>
     {% endfor %}
     {% block corpo %}{% endblock %}
   </main>
+  {% endblock %}
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
   {% block scripts %}{% endblock %}
+  <script>window.lucide && lucide.createIcons();</script>
 </body>
 </html>

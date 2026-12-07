@@ -2,9 +2,13 @@
   const $ = (id) => document.getElementById(id);
   const lat = $("latitude"), lng = $("longitude"), status = $("status-geo");
   const temPonto = lat.value && lng.value;
-  // Centro padrão: Brasil. Ajuste para a cidade do gabinete se quiser.
-  const centro = temPonto ? [parseFloat(lat.value), parseFloat(lng.value)] : [-14.2, -51.9];
-  const mapa = L.map("mapa-form").setView(centro, temPonto ? 17 : 4);
+  // Centro padrão: cidade do gabinete (Eirunepé/AM), vindo do servidor.
+  const form = document.querySelector("form[data-centro]");
+  const padrao = (form && form.dataset.centro ? form.dataset.centro : "-6.6603,-69.8736").split(",").map(Number);
+  const zoomPadrao = Number((form && form.dataset.zoom) || 14);
+  const centro = temPonto ? [parseFloat(lat.value), parseFloat(lng.value)] : padrao;
+  const mapa = L.map("mapa-form", { scrollWheelZoom: false }).setView(centro, temPonto ? 17 : zoomPadrao);
+  const corPino = L.divIcon({ className: "pino", iconSize: [18, 18], iconAnchor: [9, 9], html: '<span style="background:#ff385c"></span>' });
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19, attribution: "&copy; OpenStreetMap",
   }).addTo(mapa);
@@ -15,7 +19,7 @@
     lng.value = lo.toFixed(6);
     if (marcador) marcador.setLatLng([la, lo]);
     else {
-      marcador = L.marker([la, lo], { draggable: true }).addTo(mapa);
+      marcador = L.marker([la, lo], { draggable: true, icon: corPino }).addTo(mapa);
       marcador.on("dragend", (e) => {
         const p = e.target.getLatLng();
         marcar(p.lat, p.lng);

@@ -1,19 +1,26 @@
+import logging
 import math
 import secrets
+import threading
 import time
 import uuid
 from decimal import Decimal
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
+try:
+    import fcntl
+except ImportError:  # Windows (desenvolvimento)
+    fcntl = None
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session
 
-from . import models, schemas
+from . import geocode, models, schemas
 from .config import settings
 from .cpf import so_digitos
-from .db import Base, engine, get_db
+from .db import Base, SessionLocal, engine, get_db
 
 
 def exigir_chave(x_api_key: str = Header(default="")):
@@ -81,6 +88,58 @@ def _pessoa_out(pessoa: models.Pessoa) -> schemas.PessoaOut:
     return out
 
 
+def _endereco(p: models.Pessoa):
+    return (p.cep, p.logradouro, p.numero, p.bairro, p.cidade, p.uf)
+
+
+def _auto_localizar(db: Session, pessoa: models.Pessoa) -> bool:
+    """Localiza pelo endereço/CEP e grava latitude/longitude. Retorna True se achou."""
+    if not any(_endereco(pessoa)):
+        return False
+    ponto = geocode.localizar(pessoa)  # também completa rua/bairro/cidade pelo CEP
+    if ponto:
+        pessoa.latitude, pessoa.longitude = ponto
+    db.commit()
+    return bool(ponto)
+
+
+_lote_rodando = threading.Lock()
+_tentados: dict[int, float] = {}
+
+
+def _localizar_pendentes() -> None:
+    """Localiza, em segundo plano, todos os cadastros com endereço e sem ponto no mapa."""
+    if not _lote_rodando.acquire(blocking=False):
+        return
+    arquivo_trava = None
+    try:
+        if fcntl:  # trava entre os workers do mesmo servidor
+            arquivo_trava = open(settings.upload_dir / ".localizando.lock", "w")
+            try:
+                fcntl.flock(arquivo_trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return  # outro worker já está fazendo
+        with SessionLocal() as db:
+            ids = db.scalars(
+                select(models.Pessoa.id).where(models.Pessoa.latitude.is_(None))
+            ).all()
+            for pid in ids:
+                if time.time() - _tentados.get(pid, 0) < 6 * 3600:
+                    continue  # já tentou há pouco e não achou
+                _tentados[pid] = time.time()
+                pessoa = db.get(models.Pessoa, pid)
+                if pessoa and pessoa.latitude is None:
+                    try:
+                        _auto_localizar(db, pessoa)
+                    except Exception:
+                        db.rollback()
+                        logging.exception("Falha ao localizar pessoa %s", pid)
+    finally:
+        if arquivo_trava:
+            arquivo_trava.close()
+        _lote_rodando.release()
+
+
 api = Depends(exigir_chave)
 
 
@@ -129,6 +188,8 @@ def criar_pessoa(dados: schemas.PessoaCriar, db: Session = Depends(get_db)):
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="Já existe uma pessoa com este CPF")
+    if pessoa.latitude is None:
+        _auto_localizar(db, pessoa)
     db.refresh(pessoa)
     return _pessoa_out(pessoa)
 
@@ -141,13 +202,21 @@ def obter_pessoa(pessoa_id: int, db: Session = Depends(get_db)):
 @app.put("/api/pessoas/{pessoa_id}", response_model=schemas.PessoaOut, dependencies=[api])
 def atualizar_pessoa(pessoa_id: int, dados: schemas.PessoaAtualizar, db: Session = Depends(get_db)):
     pessoa = _buscar(db, pessoa_id)
-    for campo, valor in dados.model_dump().items():
+    antes_end = _endereco(pessoa)
+    antes_geo = (pessoa.latitude, pessoa.longitude)
+    novos = dados.model_dump()
+    for campo, valor in novos.items():
         setattr(pessoa, campo, valor)
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="Já existe uma pessoa com este CPF")
+    # Sem ponto no mapa, ou endereço mudou sem o ponto ter sido mexido: localiza de novo.
+    mudou_end = _endereco(pessoa) != antes_end
+    mexeu_geo = (novos["latitude"], novos["longitude"]) != antes_geo
+    if pessoa.latitude is None or (mudou_end and not mexeu_geo):
+        _auto_localizar(db, pessoa)
     db.refresh(pessoa)
     return _pessoa_out(pessoa)
 
@@ -209,22 +278,36 @@ def excluir_ajuda(ajuda_id: int, db: Session = Depends(get_db)):
     db.commit()
 
 
-@app.get("/api/mapa", response_model=list[schemas.PontoMapa], dependencies=[api])
+@app.post("/api/localizar-pendentes", status_code=202, dependencies=[api])
+def localizar_pendentes():
+    threading.Thread(target=_localizar_pendentes, daemon=True).start()
+    return {"iniciado": True}
+
+
+@app.get("/api/mapa", response_model=schemas.Mapa, dependencies=[api])
 def pontos_mapa(db: Session = Depends(get_db)):
-    pessoas = db.scalars(
-        select(models.Pessoa).where(
-            models.Pessoa.latitude.is_not(None), models.Pessoa.longitude.is_not(None)
-        )
-    ).all()
-    totais = _totais(db, [p.id for p in pessoas])
-    return [
-        schemas.PontoMapa(
-            id=p.id, nome=p.nome, bairro=p.bairro, latitude=p.latitude, longitude=p.longitude,
-            total_ajudas=totais.get(p.id, (0,))[0],
-            valor_total=totais.get(p.id, (0, Decimal("0")))[1],
-        )
-        for p in pessoas
-    ]
+    # Quem tem endereço mas ainda não tem ponto é localizado em segundo plano.
+    threading.Thread(target=_localizar_pendentes, daemon=True).start()
+    pessoas = db.scalars(select(models.Pessoa).order_by(models.Pessoa.nome)).all()
+    com = [p for p in pessoas if p.latitude is not None and p.longitude is not None]
+    sem = [p for p in pessoas if p.latitude is None or p.longitude is None]
+    totais = _totais(db, [p.id for p in com])
+    pontos = []
+    for p in com:
+        n, valor, ultima = totais.get(p.id, (0, Decimal("0"), None))
+        pontos.append(schemas.PontoMapa(
+            id=p.id, nome=p.nome, bairro=p.bairro, cidade=p.cidade,
+            latitude=p.latitude, longitude=p.longitude,
+            total_ajudas=n, valor_total=valor, ultima_ajuda=ultima, tem_foto=bool(p.foto_arquivo), telefone=p.telefone,
+        ))
+    return schemas.Mapa(
+        pontos=pontos,
+        sem_local=[
+            schemas.SemLocal(id=p.id, nome=p.nome, bairro=p.bairro, cidade=p.cidade,
+                             tem_endereco=any(_endereco(p)))
+            for p in sem
+        ],
+    )
 
 
 @app.get("/api/resumo", response_model=schemas.Resumo, dependencies=[api])

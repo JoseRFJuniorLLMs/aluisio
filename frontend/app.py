@@ -34,6 +34,12 @@ app.config.update(
     MAX_CONTENT_LENGTH=8 * 1024 * 1024,
 )
 
+CIDADE_PADRAO = os.environ.get("CIDADE_PADRAO", "Eirunepé")
+UF_PADRAO = os.environ.get("UF_PADRAO", "AM")
+# Centro do mapa quando ainda não há pontos (Eirunepé/AM)
+MAPA_CENTRO = [float(x) for x in os.environ.get("MAPA_CENTRO", "-6.6603,-69.8736").split(",")]
+MAPA_ZOOM = int(os.environ.get("MAPA_ZOOM", "14"))
+
 TIPOS_AJUDA = [
     "Cesta básica", "Remédio", "Consulta / exame", "Transporte", "Material de construção",
     "Auxílio financeiro", "Documentação", "Encaminhamento", "Outro",
@@ -88,7 +94,26 @@ def csrf():
 def contexto():
     if "csrf" not in session:
         session["csrf"] = secrets.token_urlsafe(24)
-    return {"csrf": session["csrf"], "hoje": date.today().isoformat()}
+    return {
+        "csrf": session["csrf"], "hoje": date.today().isoformat(),
+        "mapa_cfg": {"centro": MAPA_CENTRO, "zoom": MAPA_ZOOM},
+        "pagina_atual": request.endpoint,
+    }
+
+
+@app.template_filter("grad")
+def gradiente(v):
+    """Classe de gradiente estável para o avatar de quem não tem foto."""
+    return f"g{sum(map(ord, str(v or ''))) % 6}"
+
+
+@app.template_filter("iniciais")
+def iniciais(nome):
+    todas = str(nome or "").split()
+    partes = [p for p in todas if len(p) > 2] or todas  # ignora "da", "de", "dos"...
+    if not partes:
+        return "?"
+    return (partes[0][0] + (partes[-1][0] if len(partes) > 1 else "")).upper()
 
 
 @app.template_filter("cpf")
@@ -101,6 +126,31 @@ def fmt_cpf(v):
 def fmt_titulo(v):
     v = v or ""
     return f"{v[:4]} {v[4:8]} {v[8:]}" if len(v) == 12 else v
+
+
+def _digitos(v):
+    return "".join(c for c in str(v or "") if c.isdigit())
+
+
+@app.template_filter("whatsapp")
+def link_whatsapp(v):
+    """Link wa.me para o telefone (acrescenta 55 se vier só DDD + número)."""
+    d = _digitos(v).lstrip("0")
+    if len(d) in (10, 11):
+        d = "55" + d
+    return f"https://wa.me/{d}" if len(d) >= 12 else ""
+
+
+@app.template_filter("telefone")
+def fmt_telefone(v):
+    d = _digitos(v)
+    if d.startswith("55") and len(d) in (12, 13):
+        d = d[2:]
+    if len(d) == 11:
+        return f"({d[:2]}) {d[2:7]}-{d[7:]}"
+    if len(d) == 10:
+        return f"({d[:2]}) {d[2:6]}-{d[6:]}"
+    return v or ""
 
 
 @app.template_filter("reais")
@@ -185,7 +235,7 @@ def lista():
     q = request.args.get("q", "").strip()
     pagina = request.args.get("pagina", 1, type=int)
     try:
-        dados = api("GET", "/api/pessoas", params={"q": q, "pagina": pagina, "tamanho": 20}).json()
+        dados = api("GET", "/api/pessoas", params={"q": q, "pagina": pagina, "tamanho": 24}).json()
         resumo = api("GET", "/api/resumo").json()
     except ErroAPI as e:
         flash(e.detalhe, "erro")
@@ -197,7 +247,7 @@ def lista():
 @app.route("/pessoas/nova", methods=["GET", "POST"])
 @login_obrigatorio
 def nova_pessoa():
-    pessoa = {}
+    pessoa = {"cidade": CIDADE_PADRAO, "uf": UF_PADRAO}
     if request.method == "POST":
         pessoa = dados_formulario()
         try:
@@ -306,11 +356,11 @@ def excluir_ajuda(ajuda_id):
 @login_obrigatorio
 def mapa():
     try:
-        pontos = api("GET", "/api/mapa").json()
+        dados = api("GET", "/api/mapa").json()
     except ErroAPI as e:
         flash(e.detalhe, "erro")
-        pontos = []
-    return render_template("mapa.html", pontos=pontos)
+        dados = {"pontos": [], "sem_local": []}
+    return render_template("mapa.html", pontos=dados["pontos"], sem_local=dados["sem_local"])
 
 
 @app.errorhandler(404)

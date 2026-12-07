@@ -4,33 +4,81 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.fullscreen@3.0.2/Control.FullScreen.css" crossorigin="">
 {% endblock %}
 {% block corpo %}
 <div class="cabecalho-secao">
-  <h1>Mapa das pessoas atendidas</h1>
-  <span class="mudo">{{ pontos|length }} pessoa(s) com localização</span>
+  <h1>Mapa das pessoas atendidas</h1><span class="mudo">Eirunepé · Amazonas</span>
 </div>
-<div id="mapa-geral" class="mapa mapa-grande"></div>
-{% if not pontos %}<p class="mudo">Ninguém tem localização ainda. Marque o local no cadastro da pessoa.</p>{% endif %}
+
+<section class="indicadores" id="indicadores">
+  <div class="indicador"><span class="bolha"><i data-lucide="map-pin" class="icone"></i></span><div><strong id="ind-pessoas">0</strong><span>pessoas no mapa</span></div></div>
+  <div class="indicador"><span class="bolha"><i data-lucide="hand-heart" class="icone"></i></span><div><strong id="ind-ajudas">0</strong><span>ajudas</span></div></div>
+  <div class="indicador"><span class="bolha"><i data-lucide="wallet" class="icone"></i></span><div><strong id="ind-valor">R$ 0,00</strong><span>valor total</span></div></div>
+  <div class="indicador"><span class="bolha"><i data-lucide="map-pin-off" class="icone"></i></span><div><strong>{{ sem_local|length }}</strong><span>sem localização</span></div></div>
+</section>
+
+<div class="mapa-layout">
+  <div class="mapa-area">
+    <div id="mapa-geral" class="mapa mapa-grande" data-centro="{{ mapa_cfg.centro|join(',') }}" data-zoom="{{ mapa_cfg.zoom }}"></div>
+  </div>
+
+  <aside class="painel">
+    <div class="painel-bloco">
+      <h3>Visualização</h3>
+      <div class="segmentado" id="modo">
+        <button type="button" data-modo="grupos" class="ativo"><i data-lucide="boxes" class="icone icone-p"></i>Grupos</button>
+        <button type="button" data-modo="pontos"><i data-lucide="map-pin" class="icone icone-p"></i>Pontos</button>
+        <button type="button" data-modo="calor"><i data-lucide="flame" class="icone icone-p"></i>Calor</button>
+      </div>
+      <label>Cor dos pontos por
+        <select id="cor-por">
+          <option value="valor">Valor total recebido</option>
+          <option value="qtd">Quantidade de ajudas</option>
+          <option value="recencia">Última ajuda</option>
+        </select>
+      </label>
+      <label>Bairro
+        <select id="filtro-bairro"><option value="">Todos os bairros</option></select>
+      </label>
+      <label>Nome
+        <input id="filtro-nome" placeholder="Filtrar por nome">
+      </label>
+    </div>
+
+    <div class="painel-bloco">
+      <h3>Legenda</h3>
+      <ul class="legenda" id="legenda"></ul>
+    </div>
+
+    <div class="painel-bloco">
+      <h3>Por bairro</h3>
+      <table class="tabela tabela-compacta" id="tabela-bairros">
+        <thead><tr><th>Bairro</th><th class="num">Pessoas</th><th class="num">Valor</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    {% if sem_local %}
+    <div class="painel-bloco">
+      <h3>Sem localização ({{ sem_local|length }})</h3>
+      <p class="mudo">Quem tem endereço é localizado automaticamente em instantes; recarregue a página. Os demais precisam de endereço, CEP ou ponto marcado.</p>
+      <ul class="lista-sem-local">
+        {% for s in sem_local %}
+        <li><a href="{{ url_for('editar_pessoa', pessoa_id=s.id) }}">{{ s.nome }}</a>
+          <span class="mudo">{{ 'localizando…' if s.tem_endereco else 'sem endereço' }}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </aside>
+</div>
 {% endblock %}
 {% block scripts %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.fullscreen@3.0.2/Control.FullScreen.js" crossorigin=""></script>
 <script id="dados-mapa" type="application/json">{{ pontos|tojson }}</script>
-<script>
-  const pontos = JSON.parse(document.getElementById("dados-mapa").textContent);
-  const m = L.map("mapa-geral").setView([-14.2, -51.9], 4);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "&copy; OpenStreetMap"}).addTo(m);
-  const grupo = L.markerClusterGroup();
-  const brl = new Intl.NumberFormat("pt-BR", {style: "currency", currency: "BRL"});
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  pontos.forEach((p) => {
-    const html = `<strong><a href="/pessoas/${p.id}">${esc(p.nome)}</a></strong><br>` +
-      (p.bairro ? esc(p.bairro) + "<br>" : "") +
-      `${p.total_ajudas} ajuda(s) · ${brl.format(Number(p.valor_total))}`;
-    grupo.addLayer(L.marker([p.latitude, p.longitude]).bindPopup(html));
-  });
-  m.addLayer(grupo);
-  if (pontos.length) m.fitBounds(grupo.getBounds(), {padding: [30, 30], maxZoom: 16});
-</script>
+<script src="{{ url_for('static', filename='mapa.js') }}"></script>
 {% endblock %}

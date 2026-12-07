@@ -1,54 +1,59 @@
 {% extends "base.html" %}
+{% from "_whatsapp.html" import botao as whats %}
 {% block corpo %}
 {% if resumo %}
 <section class="indicadores">
-  <div><strong>{{ resumo.pessoas }}</strong><span>pessoas</span></div>
-  <div><strong>{{ resumo.ajudas }}</strong><span>ajudas registradas</span></div>
-  <div><strong>{{ resumo.valor_total|reais }}</strong><span>valor total</span></div>
-  <div><strong>{{ resumo.com_localizacao }}</strong><span>no mapa</span></div>
+  <div class="indicador"><span class="bolha"><i data-lucide="users" class="icone"></i></span><div><strong>{{ resumo.pessoas }}</strong><span>pessoas cadastradas</span></div></div>
+  <div class="indicador"><span class="bolha"><i data-lucide="hand-heart" class="icone"></i></span><div><strong>{{ resumo.ajudas }}</strong><span>ajudas registradas</span></div></div>
+  <div class="indicador"><span class="bolha"><i data-lucide="wallet" class="icone"></i></span><div><strong>{{ resumo.valor_total|reais }}</strong><span>valor total</span></div></div>
+  <div class="indicador"><span class="bolha"><i data-lucide="map-pin" class="icone"></i></span><div><strong>{{ resumo.com_localizacao }}</strong><span>no mapa</span></div></div>
 </section>
 {% endif %}
 
 <form class="busca" method="get">
-  <input name="q" value="{{ q }}" placeholder="Buscar por CPF, título de eleitor ou nome" autofocus>
-  <button class="btn">Buscar</button>
-  {% if q %}<a href="{{ url_for('lista') }}">Limpar</a>{% endif %}
+  <i data-lucide="search" class="icone"></i>
+  <input name="q" value="{{ q }}" placeholder="Buscar por CPF, título de eleitor ou nome" aria-label="Buscar">
+  {% if q %}<a class="limpar" href="{{ url_for('lista') }}">Limpar</a>{% endif %}
+  <button class="btn btn-redondo" title="Buscar"><i data-lucide="search" class="icone"></i></button>
 </form>
+<p class="mudo contagem">{{ dados.total }} pessoa(s){% if q %} encontradas para “{{ q }}”{% endif %}</p>
 
-<p class="mudo">{{ dados.total }} resultado(s){% if q %} para “{{ q }}”{% endif %}</p>
-
-<div class="tabela-wrap">
-<table class="tabela">
-  <thead>
-    <tr><th></th><th>Nome</th><th>CPF</th><th>Título</th><th>Bairro</th><th class="num">Ajudas</th><th class="num">Total</th><th>Última</th></tr>
-  </thead>
-  <tbody>
+{% if dados.itens %}
+<section class="cards">
   {% for p in dados.itens %}
-    <tr onclick="location.href='{{ url_for('detalhe', pessoa_id=p.id) }}'">
-      <td class="mini-foto">
-        {% if p.tem_foto %}<img src="{{ url_for('foto', pessoa_id=p.id) }}" alt="" loading="lazy">
-        {% else %}<span class="avatar">{{ p.nome[:1] }}</span>{% endif %}
-      </td>
-      <td><a href="{{ url_for('detalhe', pessoa_id=p.id) }}">{{ p.nome }}</a></td>
-      <td>{{ p.cpf|cpf }}</td>
-      <td>{{ p.titulo_eleitor|titulo }}</td>
-      <td>{{ p.bairro or '' }}</td>
-      <td class="num">{{ p.total_ajudas }}</td>
-      <td class="num">{{ p.valor_total|reais }}</td>
-      <td>{{ p.ultima_ajuda|data }}</td>
-    </tr>
-  {% else %}
-    <tr><td colspan="8" class="vazio">Nenhuma pessoa encontrada.</td></tr>
+  <article class="card-pessoa" onclick="location.href='{{ url_for('detalhe', pessoa_id=p.id) }}'">
+    <div class="card-foto">
+      {% if p.tem_foto %}<img src="{{ url_for('foto', pessoa_id=p.id) }}" alt="" loading="lazy">
+      {% else %}<div class="iniciais {{ p.nome|grad }}">{{ p.nome|iniciais }}</div>{% endif %}
+      {% if p.total_ajudas %}<span class="card-selo">{{ p.total_ajudas }} ajuda{{ 's' if p.total_ajudas != 1 }}</span>{% endif %}
+      {{ whats(p.telefone, p.nome) }}
+    </div>
+    <div class="card-corpo">
+      <div class="card-linha">
+        <a class="card-nome" href="{{ url_for('detalhe', pessoa_id=p.id) }}">{{ p.nome }}</a>
+        <span class="card-valor">{{ p.valor_total|reais }}</span>
+      </div>
+      <div class="card-info"><i data-lucide="phone" class="icone icone-p"></i>{{ p.telefone|telefone or 'Sem telefone' }}</div>
+      <div class="card-info"><i data-lucide="map-pin" class="icone icone-p"></i>{{ [p.bairro, p.cidade]|select|join(' · ') or 'Sem endereço' }}</div>
+      <div class="card-info"><i data-lucide="id-card" class="icone icone-p"></i>CPF {{ p.cpf|cpf }}</div>
+      {% if p.ultima_ajuda %}<div class="card-info"><i data-lucide="calendar" class="icone icone-p"></i>Última ajuda em {{ p.ultima_ajuda|data }}</div>{% endif %}
+    </div>
+  </article>
   {% endfor %}
-  </tbody>
-</table>
+</section>
+{% else %}
+<div class="vazio-grande">
+  <i data-lucide="user-search" class="icone"></i>
+  <p>Nenhuma pessoa encontrada.</p>
+  <a class="btn" href="{{ url_for('nova_pessoa') }}"><i data-lucide="plus" class="icone icone-p"></i>Cadastrar pessoa</a>
 </div>
+{% endif %}
 
 {% if dados.paginas > 1 %}
 <nav class="paginacao">
-  {% if dados.pagina > 1 %}<a href="{{ url_for('lista', q=q, pagina=dados.pagina-1) }}">‹ Anterior</a>{% endif %}
+  {% if dados.pagina > 1 %}<a href="{{ url_for('lista', q=q, pagina=dados.pagina-1) }}"><i data-lucide="chevron-left" class="icone icone-p"></i>Anterior</a>{% endif %}
   <span>Página {{ dados.pagina }} de {{ dados.paginas }}</span>
-  {% if dados.pagina < dados.paginas %}<a href="{{ url_for('lista', q=q, pagina=dados.pagina+1) }}">Próxima ›</a>{% endif %}
+  {% if dados.pagina < dados.paginas %}<a href="{{ url_for('lista', q=q, pagina=dados.pagina+1) }}">Próxima<i data-lucide="chevron-right" class="icone icone-p"></i></a>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

@@ -129,10 +129,27 @@ class PontoMapa(BaseModel):
     id: int
     nome: str
     bairro: str | None
+    cidade: str | None
     latitude: float
     longitude: float
     total_ajudas: int
     valor_total: Decimal
+    ultima_ajuda: date | None
+    tem_foto: bool
+    telefone: str | None = None
+
+
+class SemLocal(BaseModel):
+    id: int
+    nome: str
+    bairro: str | None
+    cidade: str | None
+    tem_endereco: bool
+
+
+class Mapa(BaseModel):
+    pontos: list[PontoMapa]
+    sem_local: list[SemLocal]
 
 
 class Resumo(BaseModel):

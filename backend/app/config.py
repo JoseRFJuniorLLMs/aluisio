@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     api_key: str = "troque-esta-chave"
     upload_dir: Path = Path("./uploads")
     max_foto_mb: int = 5
+    # Cidade do gabinete: usada quando o cadastro não informa cidade.
+    cidade_padrao: str = "Eirunepé"
+    uf_padrao: str = "AM"
 
 
 settings = Settings()

@@ -1,99 +1,122 @@
 {% extends "base.html" %}
+{% from "_whatsapp.html" import botao as whats %}
 {% block titulo %}{{ p.nome }}{% endblock %}
 {% block head %}
 {% if p.latitude is not none %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">{% endif %}
 {% endblock %}
 {% block corpo %}
-<a href="{{ url_for('lista') }}">‹ Voltar à lista</a>
+<a class="voltar" href="{{ url_for('lista') }}"><i data-lucide="chevron-left" class="icone"></i>Voltar</a>
 
-<section class="cartao perfil">
-  <div class="perfil-foto">
-    {% if p.tem_foto %}<img src="{{ url_for('foto', pessoa_id=p.id) }}" alt="Foto de {{ p.nome }}">
-    {% else %}<span class="avatar avatar-g">{{ p.nome[:1] }}</span>{% endif %}
-  </div>
-  <div class="perfil-dados">
-    <h1>{{ p.nome }}</h1>
-    <dl class="dados">
-      <dt>CPF</dt><dd>{{ p.cpf|cpf }}</dd>
-      <dt>Título de eleitor</dt><dd>{{ p.titulo_eleitor|titulo or '—' }}{% if p.zona_eleitoral %} · Zona {{ p.zona_eleitoral }}{% endif %}{% if p.secao_eleitoral %} · Seção {{ p.secao_eleitoral }}{% endif %}</dd>
-      <dt>Nascimento</dt><dd>{% if p.data_nascimento %}{{ p.data_nascimento|data }} ({{ p.data_nascimento|idade }} anos){% else %}—{% endif %}</dd>
-      <dt>Telefone</dt><dd>{{ p.telefone or '—' }}</dd>
-      <dt>E-mail</dt><dd>{{ p.email or '—' }}</dd>
-      <dt>Endereço</dt><dd>
-        {% set end = [p.logradouro, p.numero, p.complemento]|select|join(', ') %}
-        {{ end or '—' }}{% if p.bairro %} · {{ p.bairro }}{% endif %}{% if p.cidade %} · {{ p.cidade }}{% endif %}{% if p.uf %}/{{ p.uf }}{% endif %}{% if p.cep %} · CEP {{ p.cep }}{% endif %}
-      </dd>
-      {% if p.observacoes %}<dt>Observações</dt><dd class="pre">{{ p.observacoes }}</dd>{% endif %}
-    </dl>
-    <div class="acoes">
-      <a class="btn btn-sec" href="{{ url_for('editar_pessoa', pessoa_id=p.id) }}">Editar</a>
-      <form method="post" action="{{ url_for('excluir_pessoa', pessoa_id=p.id) }}" class="inline"
+<div class="ficha">
+  <aside class="ficha-lado">
+    <div class="ficha-cartao">
+      {% if p.tem_foto %}<img class="ficha-foto" src="{{ url_for('foto', pessoa_id=p.id) }}" alt="Foto de {{ p.nome }}">
+      {% else %}<div class="ficha-foto iniciais {{ p.nome|grad }}">{{ p.nome|iniciais }}</div>{% endif %}
+      <h1>{{ p.nome }}</h1>
+      <div class="sub">{% if p.data_nascimento %}{{ p.data_nascimento|idade }} anos · {% endif %}{{ [p.bairro, p.cidade]|select|join(' · ') or 'Sem endereço' }}</div>
+      <div class="ficha-numeros">
+        <div><strong>{{ p.total_ajudas }}</strong><span>ajuda{{ 's' if p.total_ajudas != 1 }}</span></div>
+        <div><strong>{{ p.valor_total|reais }}</strong><span>valor total</span></div>
+      </div>
+      <div class="ficha-acoes">
+        {{ whats(p.telefone, p.nome, 'Mandar mensagem no WhatsApp') }}
+        {% if p.telefone and not (p.telefone|whatsapp) %}<span class="mudo">Telefone sem DDD: corrija para usar o WhatsApp.</span>{% endif %}
+        <a class="btn btn-sec" href="{{ url_for('editar_pessoa', pessoa_id=p.id) }}"><i data-lucide="pencil" class="icone icone-p"></i>Editar cadastro</a>
+      </div>
+      <form method="post" action="{{ url_for('excluir_pessoa', pessoa_id=p.id) }}" class="ficha-excluir"
             onsubmit="return confirm('Excluir este cadastro e todo o histórico de ajudas? Isso não pode ser desfeito.')">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="link perigo">Excluir cadastro</button>
       </form>
     </div>
-  </div>
-  {% if p.latitude is not none %}
-  <div id="mapa-pessoa" class="mapa mapa-pequeno perfil-mapa"></div>
-  {% endif %}
-</section>
+  </aside>
 
-<section class="cartao" id="historico">
-  <div class="cabecalho-secao">
-    <h2>Histórico de ajudas</h2>
-    <div class="totais"><strong>{{ p.total_ajudas }}</strong> ajuda(s) · total <strong>{{ p.valor_total|reais }}</strong></div>
-  </div>
+  <div>
+    <section class="secao">
+      <h2>Dados</h2>
+      <ul class="info-lista">
+        <li><i data-lucide="id-card" class="icone"></i><div><div class="rotulo">CPF</div><div class="valor">{{ p.cpf|cpf }}</div></div></li>
+        <li><i data-lucide="vote" class="icone"></i><div><div class="rotulo">Título de eleitor</div><div class="valor">{{ p.titulo_eleitor|titulo or 'Não informado' }}{% if p.zona_eleitoral %} · Zona {{ p.zona_eleitoral }}{% endif %}{% if p.secao_eleitoral %} · Seção {{ p.secao_eleitoral }}{% endif %}</div></div></li>
+        <li><i data-lucide="cake" class="icone"></i><div><div class="rotulo">Nascimento</div><div class="valor">{% if p.data_nascimento %}{{ p.data_nascimento|data }} ({{ p.data_nascimento|idade }} anos){% else %}Não informado{% endif %}</div></div></li>
+        <li><i data-lucide="phone" class="icone"></i><div><div class="rotulo">Telefone</div><div class="valor">{{ p.telefone|telefone or 'Não informado' }}</div></div></li>
+        {% if p.email %}<li><i data-lucide="mail" class="icone"></i><div><div class="rotulo">E-mail</div><div class="valor">{{ p.email }}</div></div></li>{% endif %}
+        <li><i data-lucide="house" class="icone"></i><div><div class="rotulo">Endereço</div><div class="valor">
+          {% set end = [p.logradouro, p.numero, p.complemento]|select|join(', ') %}
+          {{ end or 'Não informado' }}{% if p.bairro %} · {{ p.bairro }}{% endif %}{% if p.cidade %} · {{ p.cidade }}{% endif %}{% if p.uf %}/{{ p.uf }}{% endif %}{% if p.cep %} · CEP {{ p.cep }}{% endif %}
+        </div></div></li>
+        {% if p.observacoes %}<li><i data-lucide="sticky-note" class="icone"></i><div><div class="rotulo">Observações</div><div class="valor pre">{{ p.observacoes }}</div></div></li>{% endif %}
+      </ul>
+    </section>
 
-  <form method="post" action="{{ url_for('nova_ajuda', pessoa_id=p.id) }}" class="nova-ajuda">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>Data<input type="date" name="data" value="{{ hoje }}" required></label>
-    <label>Tipo
-      <select name="tipo">
-        <option value="">—</option>
-        {% for t in tipos %}<option>{{ t }}</option>{% endfor %}
-      </select>
-    </label>
-    <label class="cresce">Descrição<input name="descricao" required placeholder="O que foi feito"></label>
-    <label>Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00"></label>
-    <button class="btn">Registrar</button>
-  </form>
+    <section class="secao">
+      <h2>Onde mora</h2>
+      {% if p.latitude is not none %}
+        <div id="mapa-pessoa" class="mapa mapa-pequeno"></div>
+      {% else %}
+        <p class="mudo">Endereço ainda não localizado. Confira o endereço ou CEP, ou marque o ponto em <a class="link" href="{{ url_for('editar_pessoa', pessoa_id=p.id) }}">Editar</a>.</p>
+      {% endif %}
+    </section>
 
-  <div class="tabela-wrap">
-  <table class="tabela">
-    <thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th class="num">Valor</th><th></th></tr></thead>
-    <tbody>
-    {% for a in p.ajudas %}
-      <tr>
-        <td>{{ a.data|data }}</td>
-        <td>{{ a.tipo or '' }}</td>
-        <td>{{ a.descricao }}</td>
-        <td class="num">{{ a.valor|reais }}</td>
-        <td>
+    <section class="secao" id="historico">
+      <div class="cabecalho-secao">
+        <h2>Histórico de ajudas</h2>
+        <span class="mudo">{{ p.total_ajudas }} registro(s) · {{ p.valor_total|reais }}</span>
+      </div>
+
+      <form method="post" action="{{ url_for('nova_ajuda', pessoa_id=p.id) }}" class="nova-ajuda">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Data<input type="date" name="data" value="{{ hoje }}" required></label>
+        <label>Tipo
+          <select name="tipo">
+            <option value="">Escolha</option>
+            {% for t in tipos %}<option>{{ t }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="cresce">Descrição<input name="descricao" required placeholder="O que foi feito"></label>
+        <label>Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00"></label>
+        <button class="btn"><i data-lucide="plus" class="icone icone-p"></i>Registrar</button>
+      </form>
+
+      {% set icones = {'Cesta básica': 'shopping-basket', 'Remédio': 'pill', 'Consulta / exame': 'stethoscope', 'Transporte': 'bus',
+                       'Material de construção': 'hammer', 'Auxílio financeiro': 'banknote', 'Documentação': 'file-text',
+                       'Encaminhamento': 'send', 'Outro': 'hand-heart'} %}
+      {% if p.ajudas %}
+      <ul class="linha-tempo">
+        {% for a in p.ajudas %}
+        <li class="ajuda">
+          <span class="ajuda-icone"><i data-lucide="{{ icones.get(a.tipo, 'hand-heart') }}" class="icone"></i></span>
+          <div class="ajuda-corpo">
+            <div class="ajuda-topo">
+              <span class="ajuda-tipo">{{ a.tipo or 'Ajuda' }}</span>
+              <span class="ajuda-valor">{{ a.valor|reais }}</span>
+            </div>
+            <div class="ajuda-data">{{ a.data|data }}</div>
+            <div class="ajuda-desc">{{ a.descricao }}</div>
+          </div>
           <form method="post" action="{{ url_for('excluir_ajuda', ajuda_id=a.id) }}" class="inline"
                 onsubmit="return confirm('Excluir este registro de ajuda?')">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="pessoa_id" value="{{ p.id }}">
-            <button class="link perigo" title="Excluir">✕</button>
+            <button class="excluir" title="Excluir registro"><i data-lucide="trash-2" class="icone icone-p"></i></button>
           </form>
-        </td>
-      </tr>
-    {% else %}
-      <tr><td colspan="5" class="vazio">Nenhuma ajuda registrada ainda.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="vazio-grande"><i data-lucide="hand-heart" class="icone"></i><p>Nenhuma ajuda registrada ainda.</p></div>
+      {% endif %}
+    </section>
   </div>
-</section>
+</div>
 {% endblock %}
 {% block scripts %}
 {% if p.latitude is not none %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script>
   const pt = [{{ p.latitude }}, {{ p.longitude }}];
-  const m = L.map("mapa-pessoa").setView(pt, 16);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "&copy; OpenStreetMap"}).addTo(m);
-  L.marker(pt).addTo(m);
+  const m = L.map("mapa-pessoa", { scrollWheelZoom: false }).setView(pt, 16);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO"}).addTo(m);
+  L.marker(pt, { icon: L.divIcon({ className: "pino", iconSize: [18, 18], html: '<span style="background:#ff385c"></span>' }) }).addTo(m);
 </script>
 {% endif %}
 {% endblock %}

@@ -5,11 +5,11 @@
 {% endblock %}
 {% block corpo %}
 <h1>{{ 'Nova pessoa' if novo else 'Editar cadastro' }}</h1>
-<form method="post" enctype="multipart/form-data" class="cartao formulario">
+<form method="post" enctype="multipart/form-data" class="cartao formulario" data-centro="{{ mapa_cfg.centro|join(',') }}" data-zoom="{{ mapa_cfg.zoom }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
 
   <fieldset>
-    <legend>Dados pessoais</legend>
+    <legend><i data-lucide="user" class="icone"></i>Dados pessoais</legend>
     <div class="grade">
       <label class="col-2">Nome completo *<input name="nome" value="{{ pessoa.nome or '' }}" required maxlength="200"></label>
       <label>CPF *<input name="cpf" value="{{ (pessoa.cpf or '')|cpf }}" required inputmode="numeric" placeholder="000.000.000-00" data-mascara="cpf"></label>
@@ -27,7 +27,7 @@
   </fieldset>
 
   <fieldset>
-    <legend>Endereço e localização</legend>
+    <legend><i data-lucide="map-pin" class="icone"></i>Endereço e localização</legend>
     <div class="grade">
       <label>CEP<input name="cep" id="cep" value="{{ pessoa.cep or '' }}" inputmode="numeric" placeholder="00000-000"></label>
       <label class="col-2">Rua<input name="logradouro" id="logradouro" value="{{ pessoa.logradouro or '' }}"></label>
@@ -37,10 +37,10 @@
       <label>Cidade<input name="cidade" id="cidade" value="{{ pessoa.cidade or '' }}"></label>
       <label>UF<input name="uf" id="uf" value="{{ pessoa.uf or '' }}" maxlength="2"></label>
     </div>
-    <p class="mudo">Clique no mapa para marcar onde a pessoa mora, ou use “Localizar pelo endereço”.</p>
+    <p class="mudo">Ao salvar, o sistema localiza a pessoa no mapa sozinho pelo endereço ou CEP. Se quiser um ponto mais exato, clique no mapa ou arraste o marcador.</p>
     <div class="acoes-mapa">
-      <button type="button" class="btn btn-sec" id="geocodificar">Localizar pelo endereço</button>
-      <button type="button" class="btn btn-sec" id="minha-posicao">Usar minha posição atual</button>
+      <button type="button" class="btn btn-claro btn-sm" id="geocodificar"><i data-lucide="search" class="icone icone-p"></i>Localizar pelo endereço</button>
+      <button type="button" class="btn btn-claro btn-sm" id="minha-posicao"><i data-lucide="locate-fixed" class="icone icone-p"></i>Usar minha posição</button>
       <button type="button" class="link" id="limpar-local">Remover marcação</button>
       <span id="status-geo" class="mudo"></span>
     </div>
@@ -50,13 +50,13 @@
   </fieldset>
 
   <fieldset>
-    <legend>Observações</legend>
+    <legend><i data-lucide="sticky-note" class="icone"></i>Observações</legend>
     <textarea name="observacoes" rows="3">{{ pessoa.observacoes or '' }}</textarea>
   </fieldset>
 
   <div class="acoes">
-    <button class="btn">Salvar</button>
-    <a href="{{ url_for('detalhe', pessoa_id=pessoa.id) if not novo else url_for('lista') }}">Cancelar</a>
+    <button class="btn"><i data-lucide="check" class="icone icone-p"></i>Salvar</button>
+    <a class="link" href="{{ url_for('detalhe', pessoa_id=pessoa.id) if not novo else url_for('lista') }}">Cancelar</a>
   </div>
 </form>
 {% endblock %}
