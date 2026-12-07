@@ -31,6 +31,7 @@ class PessoaBase(BaseModel):
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
     observacoes: str | None = None
+    indicado_por_id: int | None = None
 
     @field_validator("*", mode="before")
     @classmethod
@@ -98,6 +99,8 @@ class AjudaOut(AjudaCriar):
     id: int
     pessoa_id: int
     criado_em: datetime | None = None
+    registrado_por_id: int | None = None
+    registrado_por_nome: str | None = None
 
 
 class PessoaOut(PessoaBase):
@@ -110,6 +113,10 @@ class PessoaOut(PessoaBase):
     ajudas: list[AjudaOut] = []
     total_ajudas: int = 0
     valor_total: Decimal = Decimal("0")
+    indicado_por_nome: str | None = None
+    total_indicados: int = 0
+    criado_por_nome: str | None = None
+    atualizado_por_nome: str | None = None
 
     @field_validator("*", mode="before")
     @classmethod
@@ -137,6 +144,9 @@ class PontoMapa(BaseModel):
     ultima_ajuda: date | None
     tem_foto: bool
     telefone: str | None = None
+    zona_eleitoral: str | None = None
+    secao_eleitoral: str | None = None
+    indicado_por_id: int | None = None
 
 
 class SemLocal(BaseModel):

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titulo %}Usuários da equipe{% endblock %}
+{% block corpo %}
+<div class="cabecalho-secao">
+  <div>
+    <h1>Usuários da equipe</h1>
+    <p class="mudo" style="margin:-.8rem 0 0"><strong>Administrador</strong> vê tudo (painel, relatórios, histórico) e pode excluir. <strong>Assessor</strong> só cadastra e atualiza.</p>
+  </div>
+</div>
+
+<section class="cartao">
+  <h2 style="margin-top:0"><i data-lucide="user-plus" class="icone"></i> Novo usuário</h2>
+  <form method="post" class="form-linha">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="cresce">Nome<input name="nome" required placeholder="Ex.: Maria Souza"></label>
+    <label>Login<input name="usuario" required pattern="[A-Za-z0-9._\-]+" placeholder="maria" autocapitalize="none"></label>
+    <label>Senha<input name="senha" required type="text" autocomplete="off"></label>
+    <label>Perfil<select name="papel"><option value="assessor">Assessor</option><option value="admin">Administrador</option></select></label>
+    <div class="acoes"><button class="btn btn-sm"><i data-lucide="plus" class="icone icone-p"></i>Criar</button></div>
+  </form>
+</section>
+
+{% for u in lista %}
+<details class="usuario-linha {{ 'inativo' if not u.ativo }}">
+  <summary>
+    <span class="avatar-mini {{ u.nome|grad }}">{{ u.nome|iniciais }}</span>
+    <span class="cresce"><strong>{{ u.nome }}</strong> <span class="mudo">@{{ u.usuario }}</span>{% if u.id == usuario.id %} <span class="mudo">(você)</span>{% endif %}</span>
+    <span class="etiqueta {{ 'st-andamento' if u.papel == 'admin' else 'st-pendente' }}">{{ 'Administrador' if u.papel == 'admin' else 'Assessor' }}</span>
+    {% if not u.ativo %}<span class="etiqueta st-nao_atendido">Desativado</span>{% endif %}
+    <span class="mudo hide-m">último acesso: {{ u.ultimo_acesso|data if u.ultimo_acesso else 'nunca' }}</span>
+  </summary>
+  <form method="post" action="{{ url_for('editar_usuario', usuario_id=u.id) }}" class="form-linha">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="cresce">Nome<input name="nome" value="{{ u.nome }}" required></label>
+    <label>Perfil<select name="papel"><option value="assessor" {{ 'selected' if u.papel == 'assessor' }}>Assessor</option><option value="admin" {{ 'selected' if u.papel == 'admin' }}>Administrador</option></select></label>
+    <label>Nova senha<input name="nova_senha" placeholder="deixe vazio para manter" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" name="ativo" value="1" {{ 'checked' if u.ativo }}> Ativo</label>
+    <div class="acoes"><button class="btn btn-sm">Salvar</button>
+      <a class="btn btn-claro btn-sm" href="{{ url_for('historico', usuario_id=u.id) }}">Ver o que fez</a></div>
+  </form>
+</details>
+{% endfor %}
+{% endblock %}

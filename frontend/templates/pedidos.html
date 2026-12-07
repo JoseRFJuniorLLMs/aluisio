@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_pedido.html" import cartao %}
+{% block titulo %}Pedidos{% endblock %}
+{% block corpo %}
+<div class="cabecalho-secao">
+  <div>
+    <h1>Pedidos e atendimentos</h1>
+    <p class="mudo" style="margin:-.8rem 0 0">Para registrar um pedido novo, abra a ficha da pessoa.</p>
+  </div>
+  <form class="busca" method="get" style="margin:0;max-width:380px;box-shadow:none">
+    <i data-lucide="search" class="icone"></i>
+    <input type="hidden" name="status" value="{{ status }}">
+    {% if meus %}<input type="hidden" name="meus" value="1">{% endif %}
+    <input name="q" value="{{ q }}" placeholder="Buscar por nome ou pedido">
+    <button class="btn btn-redondo btn-sm" style="width:38px;height:38px"><i data-lucide="search" class="icone icone-p"></i></button>
+  </form>
+</div>
+
+{% set c = dados.contagem %}
+<nav class="abas">
+  <a class="aba {{ 'ativo' if status == 'abertos' }}" href="{{ url_for('pedidos', status='abertos', meus=1 if meus else None) }}">Em aberto <em>{{ c.pendente + c.andamento }}</em></a>
+  {% for k, v in status_nomes.items() %}
+  <a class="aba {{ 'ativo' if status == k }}" href="{{ url_for('pedidos', status=k, meus=1 if meus else None) }}">{{ v }} <em>{{ c[k] }}</em></a>
+  {% endfor %}
+  <a class="aba {{ 'ativo' if status == 'todos' }}" href="{{ url_for('pedidos', status='todos', meus=1 if meus else None) }}">Todos</a>
+  <a class="aba {{ 'ativo' if meus }}" href="{{ url_for('pedidos', status=status, meus=None if meus else 1) }}"><i data-lucide="user-check" class="icone icone-p"></i>Só os meus</a>
+</nav>
+
+{% for pd in dados.itens %}
+  {{ cartao(pd, status_nomes, equipe, tipos, request.full_path) }}
+{% else %}
+  <div class="vazio-grande"><i data-lucide="clipboard-check" class="icone"></i><p>Nenhum pedido aqui.</p></div>
+{% endfor %}
+
+{% if dados.paginas > 1 %}
+<nav class="paginacao">
+  {% if dados.pagina > 1 %}<a href="{{ url_for('pedidos', status=status, q=q or None, meus=1 if meus else None, pagina=dados.pagina-1) }}">‹ Anterior</a>{% endif %}
+  <span>Página {{ dados.pagina }} de {{ dados.paginas }}</span>
+  {% if dados.pagina < dados.paginas %}<a href="{{ url_for('pedidos', status=status, q=q or None, meus=1 if meus else None, pagina=dados.pagina+1) }}">Próxima ›</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

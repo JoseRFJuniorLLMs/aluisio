@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_whatsapp.html" import botao as whats %}
+{% block titulo %}Lideranças{% endblock %}
+{% block corpo %}
+<div class="cabecalho-secao">
+  <div>
+    <h1>Lideranças</h1>
+    <p class="mudo" style="margin:-.8rem 0 0">Quem mais indicou pessoas ao gabinete. Para ligar uma indicação, edite o cadastro e preencha "Indicado por".</p>
+  </div>
+</div>
+{% if lista %}
+<div class="tabela-wrap-rel">
+<table class="tabela-simples">
+  <thead><tr><th>#</th><th>Liderança</th><th>Indicados</th><th>Ajudas aos indicados</th><th>Valor aos indicados</th><th>Bairros</th><th></th></tr></thead>
+  <tbody>
+  {% for l in lista %}
+  <tr>
+    <td class="mudo">{{ loop.index }}</td>
+    <td><a class="pessoa-mini" href="{{ url_for('detalhe', pessoa_id=l.id) }}#indicacoes">
+      {% if l.tem_foto %}<img src="{{ url_for('foto', pessoa_id=l.id) }}" alt="">{% else %}<span class="avatar-mini {{ l.nome|grad }}">{{ l.nome|iniciais }}</span>{% endif %}
+      <strong>{{ l.nome }}</strong></a></td>
+    <td><strong>{{ l.indicados }}</strong></td>
+    <td>{{ l.ajudas_indicados }}</td>
+    <td>{{ l.valor_indicados|reais }}</td>
+    <td class="mudo">{{ l.bairros|join(', ') or '—' }}</td>
+    <td>{{ whats(l.telefone, l.nome) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="vazio-grande"><i data-lucide="award" class="icone"></i><p>Ninguém foi marcado como indicação ainda.</p></div>
+{% endif %}
+{% endblock %}

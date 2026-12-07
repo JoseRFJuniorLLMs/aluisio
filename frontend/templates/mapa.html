@@ -36,10 +36,14 @@
           <option value="valor">Valor total recebido</option>
           <option value="qtd">Quantidade de ajudas</option>
           <option value="recencia">Última ajuda</option>
+          <option value="secao">Zona / seção eleitoral</option>
         </select>
       </label>
       <label>Bairro
         <select id="filtro-bairro"><option value="">Todos os bairros</option></select>
+      </label>
+      <label>Seção eleitoral
+        <select id="filtro-secao"><option value="">Todas as seções</option></select>
       </label>
       <label>Nome
         <input id="filtro-nome" placeholder="Filtrar por nome">
@@ -55,6 +59,14 @@
       <h3>Por bairro</h3>
       <table class="tabela tabela-compacta" id="tabela-bairros">
         <thead><tr><th>Bairro</th><th class="num">Pessoas</th><th class="num">Valor</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="painel-bloco">
+      <h3>Por seção eleitoral</h3>
+      <table class="tabela tabela-compacta" id="tabela-secoes">
+        <thead><tr><th>Zona / seção</th><th class="num">Pessoas</th><th class="num">Valor</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -80,5 +92,5 @@
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.fullscreen@3.0.2/Control.FullScreen.js" crossorigin=""></script>
 <script id="dados-mapa" type="application/json">{{ pontos|tojson }}</script>
-<script src="{{ url_for('static', filename='mapa.js') }}?v=4"></script>
+<script src="{{ url_for('static', filename='mapa.js') }}?v=5"></script>
 {% endblock %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Histórico de alterações{% endblock %}
+{% block corpo %}
+<div class="cabecalho-secao"><h1>Histórico de alterações</h1></div>
+<form method="get" class="filtros-rel">
+  <label>Quem<select name="usuario_id"><option value="">Todos</option>{% for u in equipe %}<option value="{{ u.id }}" {{ 'selected' if f.usuario_id == u.id|string }}>{{ u.nome }}</option>{% endfor %}</select></label>
+  <label>Ação<select name="acao"><option value="">Todas</option>{% for a in dados.acoes %}<option {{ 'selected' if f.acao == a }}>{{ a }}</option>{% endfor %}</select></label>
+  {% if f.pessoa_id %}<input type="hidden" name="pessoa_id" value="{{ f.pessoa_id }}">{% endif %}
+  <div class="acoes"><button class="btn btn-sm">Filtrar</button>{% if f %}<a class="btn btn-claro btn-sm" href="{{ url_for('historico') }}">Limpar</a>{% endif %}</div>
+</form>
+<p class="mudo">{{ dados.total }} registro(s){% if f.pessoa_id %} sobre esta pessoa{% endif %}</p>
+{% for i in dados.itens %}
+<div class="hist-item">
+  <span class="avatar-mini {{ (i.usuario_nome or '?')|grad }}">{{ (i.usuario_nome or '?')|iniciais }}</span>
+  <div class="cresce">
+    <div><strong>{{ i.usuario_nome or 'Sistema' }}</strong> {{ i.acao }}
+      {% if i.entidade == 'pessoa' and i.entidade_id %} <a class="link" href="{{ url_for('detalhe', pessoa_id=i.entidade_id) }}">cadastro #{{ i.entidade_id }}</a>
+      {% elif i.entidade_id %} <span class="mudo">{{ i.entidade }} #{{ i.entidade_id }}</span>{% endif %}</div>
+    {% if i.detalhe %}<div class="mudo hist-detalhe">{{ i.detalhe|detalhe_auditoria }}</div>{% endif %}
+  </div>
+  <span class="mudo hist-quando">{{ i.criado_em|data_hora }}{% if i.ip %}<br><small>{{ i.ip }}</small>{% endif %}</span>
+</div>
+{% else %}
+<div class="vazio-grande"><i data-lucide="history" class="icone"></i><p>Nada registrado ainda.</p></div>
+{% endfor %}
+{% if dados.paginas > 1 %}
+<nav class="paginacao">
+  {% set base = f.to_dict() %}{% set _ = base.pop('pagina', None) %}
+  {% if dados.pagina > 1 %}<a href="{{ url_for('historico', pagina=dados.pagina-1, **base) }}">‹ Anterior</a>{% endif %}
+  <span>Página {{ dados.pagina }} de {{ dados.paginas }}</span>
+  {% if dados.pagina < dados.paginas %}<a href="{{ url_for('historico', pagina=dados.pagina+1, **base) }}">Próxima ›</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

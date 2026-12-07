@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_whatsapp.html" import botao as whats %}
+{% from "_pedido.html" import cartao %}
 {% block titulo %}{{ p.nome }}{% endblock %}
 {% block head %}
 {% if p.latitude is not none %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">{% endif %}
@@ -23,11 +24,13 @@
         {% if p.telefone and not (p.telefone|whatsapp) %}<span class="mudo">Telefone sem DDD: corrija para usar o WhatsApp.</span>{% endif %}
         <a class="btn btn-sec" href="{{ url_for('editar_pessoa', pessoa_id=p.id) }}"><i data-lucide="pencil" class="icone icone-p"></i>Editar cadastro</a>
       </div>
+      {% if eh_admin %}
       <form method="post" action="{{ url_for('excluir_pessoa', pessoa_id=p.id) }}" class="ficha-excluir"
             onsubmit="return confirm('Excluir este cadastro e todo o histórico de ajudas? Isso não pode ser desfeito.')">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="link perigo">Excluir cadastro</button>
       </form>
+      {% endif %}
     </div>
   </aside>
 
@@ -46,6 +49,79 @@
         </div></div></li>
         {% if p.observacoes %}<li><i data-lucide="sticky-note" class="icone"></i><div><div class="rotulo">Observações</div><div class="valor pre">{{ p.observacoes }}</div></div></li>{% endif %}
       </ul>
+    </section>
+
+    {% set abertos = pedidos|selectattr('status', 'in', ['pendente', 'andamento'])|list %}
+    <section class="secao" id="pedidos">
+      <div class="cabecalho-secao">
+        <h2>Pedidos</h2>
+        <span class="mudo">{{ abertos|length }} em aberto · {{ pedidos|length }} no total</span>
+      </div>
+      <details class="novo-pedido" {{ 'open' if not pedidos }}>
+        <summary class="btn btn-claro btn-sm"><i data-lucide="plus" class="icone icone-p"></i>Novo pedido</summary>
+        <form method="post" action="{{ url_for('novo_pedido', pessoa_id=p.id) }}" class="form-linha">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label>Data<input type="date" name="data_pedido" value="{{ hoje }}"></label>
+          <label>Categoria<select name="categoria"><option value="">Escolha</option>{% for c in categorias %}<option>{{ c }}</option>{% endfor %}</select></label>
+          <label>Prioridade<select name="prioridade"><option value="normal">Normal</option><option value="alta">Alta</option><option value="baixa">Baixa</option></select></label>
+          <label>Responsável<select name="responsavel_id"><option value="">Ninguém</option>{% for u in equipe %}<option value="{{ u.id }}" {{ 'selected' if u.id == usuario.id }}>{{ u.nome }}</option>{% endfor %}</select></label>
+          <label class="cresce">O que a pessoa pediu<input name="descricao" required placeholder="Ex.: precisa de consulta com cardiologista"></label>
+          <div class="acoes"><button class="btn btn-sm"><i data-lucide="check" class="icone icone-p"></i>Registrar pedido</button></div>
+        </form>
+      </details>
+      {% for pd in pedidos %}
+        {{ cartao(pd, status_nomes, equipe, tipos, url_for('detalhe', pessoa_id=p.id) ~ '#pedidos', mostrar_pessoa=False) }}
+      {% else %}
+        <p class="mudo">Nenhum pedido registrado.</p>
+      {% endfor %}
+    </section>
+
+    <section class="secao" id="familia">
+      <div class="cabecalho-secao"><h2>Família</h2><span class="mudo">{{ familia|length }} parente(s) cadastrado(s)</span></div>
+      {% if familia %}
+      <div class="familia-lista">
+        {% for f in familia %}
+        <div class="pessoa-mini">
+          {% if f.pessoa.tem_foto %}<img src="{{ url_for('foto', pessoa_id=f.pessoa.id) }}" alt="">{% else %}<span class="avatar-mini {{ f.pessoa.nome|grad }}">{{ f.pessoa.nome|iniciais }}</span>{% endif %}
+          <div class="quem"><a href="{{ url_for('detalhe', pessoa_id=f.pessoa.id) }}">{{ f.pessoa.nome }}</a><small>{{ f.parentesco }}{% if f.pessoa.bairro %} · {{ f.pessoa.bairro }}{% endif %}</small></div>
+          <form method="post" action="{{ url_for('remover_parente', vinculo_id=f.vinculo_id) }}" onsubmit="return confirm('Desfazer esta ligação de família?')">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="pessoa_id" value="{{ p.id }}">
+            <button title="Desfazer ligação"><i data-lucide="x" class="icone icone-p"></i></button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <form method="post" action="{{ url_for('adicionar_parente', pessoa_id=p.id) }}" class="form-linha">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="autocompletar" style="grid-column:span 2">Parente (já cadastrado)
+          <input type="search" placeholder="Digite nome, CPF ou título" data-autocompletar="parente_id" data-excluir="{{ p.id }}" autocomplete="off">
+          <input type="hidden" name="parente_id">
+        </label>
+        <label>É {{ p.nome.split()[0] }}…<select name="parentesco">{% for x in parentescos %}<option value="{{ x }}">{{ x }} de {{ p.nome.split()[0] }}</option>{% endfor %}</select></label>
+        <div class="acoes"><button class="btn btn-sm btn-claro"><i data-lucide="link" class="icone icone-p"></i>Ligar parente</button></div>
+      </form>
+    </section>
+
+    <section class="secao" id="indicacoes">
+      <div class="cabecalho-secao"><h2>Indicações</h2>{% if p.total_indicados %}<span class="etiqueta st-resolvido"><i data-lucide="award" class="icone icone-p"></i>Liderança · indicou {{ p.total_indicados }}</span>{% endif %}</div>
+      {% if p.indicado_por_id %}
+      <div class="indicado-por"><i data-lucide="corner-down-right" class="icone"></i>Chegou por indicação de <a class="link" href="{{ url_for('detalhe', pessoa_id=p.indicado_por_id) }}">{{ p.indicado_por_nome }}</a></div>
+      {% else %}
+      <p class="mudo">Não foi indicado por ninguém. Para marcar, use <a class="link" href="{{ url_for('editar_pessoa', pessoa_id=p.id) }}">Editar cadastro</a> → “Indicado por”.</p>
+      {% endif %}
+      {% if indicados %}
+      <h3 style="margin-top:1rem">Pessoas que {{ p.nome.split()[0] }} indicou</h3>
+      <div class="familia-lista">
+        {% for i in indicados %}
+        <div class="pessoa-mini">
+          {% if i.tem_foto %}<img src="{{ url_for('foto', pessoa_id=i.id) }}" alt="">{% else %}<span class="avatar-mini {{ i.nome|grad }}">{{ i.nome|iniciais }}</span>{% endif %}
+          <div class="quem"><a href="{{ url_for('detalhe', pessoa_id=i.id) }}">{{ i.nome }}</a><small>{{ i.bairro or '' }}</small></div>
+          {{ whats(i.telefone, i.nome) }}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
     </section>
 
     <section class="secao">
@@ -90,15 +166,17 @@
               <span class="ajuda-tipo">{{ a.tipo or 'Ajuda' }}</span>
               <span class="ajuda-valor">{{ a.valor|reais }}</span>
             </div>
-            <div class="ajuda-data">{{ a.data|data }}</div>
+            <div class="ajuda-data">{{ a.data|data }}{% if a.registrado_por_nome %} · lançado por {{ a.registrado_por_nome }}{% endif %}</div>
             <div class="ajuda-desc">{{ a.descricao }}</div>
           </div>
+          {% if eh_admin %}
           <form method="post" action="{{ url_for('excluir_ajuda', ajuda_id=a.id) }}" class="inline"
                 onsubmit="return confirm('Excluir este registro de ajuda?')">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="pessoa_id" value="{{ p.id }}">
             <button class="excluir" title="Excluir registro"><i data-lucide="trash-2" class="icone icone-p"></i></button>
           </form>
+          {% endif %}
         </li>
         {% endfor %}
       </ul>
@@ -106,10 +184,16 @@
       <div class="vazio-grande"><i data-lucide="hand-heart" class="icone"></i><p>Nenhuma ajuda registrada ainda.</p></div>
       {% endif %}
     </section>
+    <p class="rodape-ficha">
+      {% if p.criado_por_nome %}Cadastrado por {{ p.criado_por_nome }}{% else %}Cadastrado{% endif %} em {{ p.criado_em|data }}
+      {% if p.atualizado_por_nome %} · última alteração por {{ p.atualizado_por_nome }} em {{ p.atualizado_em|data }}{% endif %}
+      {% if eh_admin %} · <a class="link" href="{{ url_for('historico', pessoa_id=p.id) }}">ver histórico</a>{% endif %}
+    </p>
   </div>
 </div>
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='autocompletar.js') }}?v=1"></script>
 {% if p.latitude is not none %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script>

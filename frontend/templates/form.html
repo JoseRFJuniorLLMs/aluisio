@@ -50,6 +50,15 @@
   </fieldset>
 
   <fieldset>
+    <legend><i data-lucide="award" class="icone"></i>Indicação</legend>
+    <label class="autocompletar">Indicado por (liderança que trouxe a pessoa)
+      <input type="search" placeholder="Digite o nome de quem indicou" autocomplete="off"
+             data-autocompletar="indicado_por_id" data-nome="{{ pessoa.indicado_por_nome or '' }}"{% if pessoa.id %} data-excluir="{{ pessoa.id }}"{% endif %}>
+      <input type="hidden" name="indicado_por_id" value="{{ pessoa.indicado_por_id or '' }}">
+    </label>
+  </fieldset>
+
+  <fieldset>
     <legend><i data-lucide="sticky-note" class="icone"></i>Observações</legend>
     <textarea name="observacoes" rows="3">{{ pessoa.observacoes or '' }}</textarea>
   </fieldset>
@@ -63,4 +72,5 @@
 {% block scripts %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="{{ url_for('static', filename='form.js') }}?v=4"></script>
+<script src="{{ url_for('static', filename='autocompletar.js') }}?v=1"></script>
 {% endblock %}

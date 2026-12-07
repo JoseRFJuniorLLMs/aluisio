@@ -1,7 +1,7 @@
 """Frontend web (Flask) do cadastro de pessoas ajudadas.
 
 Conversa com o backend FastAPI via HTTP usando a chave X-API-Key.
-O login é de um único usuário (o gabinete), configurado por variáveis de ambiente.
+Cada pessoa da equipe entra com o seu usuário (vereador = admin, assessores = assessor).
 """
 import os
 import secrets
@@ -14,16 +14,11 @@ from dotenv import load_dotenv
 from flask import (
     Flask, Response, abort, flash, redirect, render_template, request, session, url_for,
 )
-from werkzeug.security import check_password_hash
 
 load_dotenv()
 
 API_URL = os.environ.get("API_URL", "http://127.0.0.1:8110").rstrip("/")
 API_KEY = os.environ.get("API_KEY", "troque-esta-chave")
-LOGIN_USUARIO = os.environ.get("LOGIN_USUARIO", "gabinete")
-# Gere com: python -c "from werkzeug.security import generate_password_hash as g; print(g('sua-senha'))"
-LOGIN_SENHA_HASH = os.environ.get("LOGIN_SENHA_HASH", "")
-LOGIN_SENHA = os.environ.get("LOGIN_SENHA", "")  # só para desenvolvimento
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -40,6 +35,12 @@ UF_PADRAO = os.environ.get("UF_PADRAO", "AM")
 MAPA_CENTRO = [float(x) for x in os.environ.get("MAPA_CENTRO", "-6.6603,-69.8736").split(",")]
 MAPA_ZOOM = int(os.environ.get("MAPA_ZOOM", "14"))
 
+CATEGORIAS_PEDIDO = [
+    "Saúde", "Remédio", "Exame / consulta", "Emprego", "Documentação", "Moradia / reforma", "Transporte",
+    "Alimentação", "Educação", "Infraestrutura do bairro", "Auxílio financeiro", "Outro",
+]
+STATUS_PEDIDO = {"pendente": "Pendente", "andamento": "Em andamento", "resolvido": "Resolvido", "nao_atendido": "Não atendido"}
+
 TIPOS_AJUDA = [
     "Cesta básica", "Remédio", "Consulta / exame", "Transporte", "Material de construção",
     "Auxílio financeiro", "Documentação", "Encaminhamento", "Outro",
@@ -55,6 +56,13 @@ class ErroAPI(Exception):
 
 def api(metodo, caminho, **kwargs):
     headers = kwargs.pop("headers", {}) | {"X-API-Key": API_KEY}
+    u = session.get("usuario")
+    if u:
+        headers["X-Usuario-Id"] = str(u["id"])
+    try:
+        headers["X-Cliente-IP"] = (request.headers.get("X-Real-IP") or request.remote_addr or "")[:60]
+    except RuntimeError:  # fora de uma requisição
+        pass
     try:
         r = requests.request(metodo, f"{API_URL}{caminho}", headers=headers, timeout=20, **kwargs)
     except requests.RequestException:
@@ -76,10 +84,33 @@ def api(metodo, caminho, **kwargs):
 def login_obrigatorio(f):
     @wraps(f)
     def wrapper(*a, **kw):
-        if not session.get("logado"):
+        if not session.get("usuario"):
             return redirect(url_for("login", next=request.path))
         return f(*a, **kw)
     return wrapper
+
+
+def admin_obrigatorio(f):
+    @wraps(f)
+    def wrapper(*a, **kw):
+        if not session.get("usuario"):
+            return redirect(url_for("login", next=request.path))
+        if session["usuario"].get("papel") != "admin":
+            abort(403)
+        return f(*a, **kw)
+    return wrapper
+
+
+@app.errorhandler(ErroAPI)
+def erro_api(e):
+    # Usuário desativado ou sessão inválida no backend: volta ao login
+    if e.status == 401 and session.get("usuario"):
+        session.clear()
+        flash("Sua sessão terminou. Entre novamente.", "erro")
+        return redirect(url_for("login"))
+    if e.status == 403:
+        return render_template("erro.html", msg=e.detalhe), 403
+    return render_template("erro.html", msg=e.detalhe), e.status if e.status < 600 else 500
 
 
 @app.before_request
@@ -98,6 +129,8 @@ def contexto():
         "csrf": session["csrf"], "hoje": date.today().isoformat(),
         "mapa_cfg": {"centro": MAPA_CENTRO, "zoom": MAPA_ZOOM},
         "pagina_atual": request.endpoint,
+        "usuario": session.get("usuario"),
+        "eh_admin": (session.get("usuario") or {}).get("papel") == "admin",
     }
 
 
@@ -172,6 +205,51 @@ def fmt_data(v):
     return f"{d}/{m}/{a}"
 
 
+@app.template_filter("data_hora")
+def fmt_data_hora(v):
+    if not v:
+        return ""
+    try:
+        from datetime import datetime, timezone
+        from zoneinfo import ZoneInfo
+        d = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=timezone.utc)
+        return d.astimezone(ZoneInfo("America/Eirunepe")).strftime("%d/%m/%Y %H:%M")
+    except Exception:
+        return str(v)[:16].replace("T", " ")
+
+
+ROTULOS_CAMPO = {"cpf": "CPF", "titulo_eleitor": "título", "zona_eleitoral": "zona", "secao_eleitoral": "seção",
+                 "data_nascimento": "nascimento", "indicado_por_id": "indicado por", "observacoes": "observações",
+                 "logradouro": "rua", "numero": "número"}
+
+
+@app.template_filter("detalhe_auditoria")
+def detalhe_auditoria(texto):
+    """Transforma o JSON da auditoria em texto legível."""
+    import json
+    try:
+        d = json.loads(texto)
+    except (TypeError, ValueError):
+        return texto
+    if not isinstance(d, dict):
+        return str(d)
+    partes = []
+    for k, v in d.items():
+        rot = ROTULOS_CAMPO.get(k, k.replace("_", " "))
+        if isinstance(v, dict) and set(v) >= {"de", "para"}:
+            partes.append(f"{rot}: “{v['de'] or '—'}” → “{v['para'] or '—'}”")
+        elif isinstance(v, list) and len(v) == 2:
+            partes.append(f"{rot}: “{v[0] or '—'}” → “{v[1] or '—'}”")
+        elif isinstance(v, dict):
+            sub = ", ".join(f"{ROTULOS_CAMPO.get(a, a)}={b}" for a, b in v.items() if b not in (None, ""))
+            partes.append(f"{rot}: {sub or 'sem filtros'}")
+        elif v not in (None, ""):
+            partes.append(f"{rot}: {v}")
+    return " · ".join(partes)
+
+
 @app.template_filter("idade")
 def idade(v):
     if not v:
@@ -184,7 +262,7 @@ def idade(v):
 CAMPOS_PESSOA = [
     "cpf", "nome", "titulo_eleitor", "zona_eleitoral", "secao_eleitoral", "data_nascimento",
     "telefone", "email", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf",
-    "latitude", "longitude", "observacoes",
+    "latitude", "longitude", "observacoes", "indicado_por_id",
 ]
 
 
@@ -207,19 +285,17 @@ def enviar_foto(pessoa_id):
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        usuario = request.form.get("usuario", "")
-        senha = request.form.get("senha", "")
-        ok_usuario = secrets.compare_digest(usuario, LOGIN_USUARIO)
-        if LOGIN_SENHA_HASH:
-            ok_senha = check_password_hash(LOGIN_SENHA_HASH, senha)
-        else:
-            ok_senha = bool(LOGIN_SENHA) and secrets.compare_digest(senha, LOGIN_SENHA)
-        if ok_usuario and ok_senha:
-            session.clear()
-            session["logado"] = True
-            destino = request.args.get("next") or "/"
-            return redirect(destino if destino.startswith("/") and not destino.startswith("//") else "/")
-        flash("Usuário ou senha incorretos.", "erro")
+        session.pop("usuario", None)
+        try:
+            u = api("POST", "/api/login", json={
+                "usuario": request.form.get("usuario", ""), "senha": request.form.get("senha", "")}).json()
+        except ErroAPI as e:
+            flash(e.detalhe if e.status != 401 else "Usuário ou senha incorretos.", "erro")
+            return render_template("login.html")
+        session.clear()
+        session["usuario"] = {"id": u["id"], "nome": u["nome"], "papel": u["papel"], "login": u["usuario"]}
+        destino = request.args.get("next") or "/"
+        return redirect(destino if destino.startswith("/") and not destino.startswith("//") else "/")
     return render_template("login.html")
 
 
@@ -281,7 +357,14 @@ def detalhe(pessoa_id):
             abort(404)
         flash(e.detalhe, "erro")
         return redirect(url_for("lista"))
-    return render_template("detalhe.html", p=pessoa, tipos=TIPOS_AJUDA)
+    pedidos = api("GET", f"/api/pessoas/{pessoa_id}/pedidos").json()
+    familia = api("GET", f"/api/pessoas/{pessoa_id}/familia").json()
+    indicados = api("GET", f"/api/pessoas/{pessoa_id}/indicados").json()
+    equipe = api("GET", "/api/usuarios/nomes").json()
+    parentescos = api("GET", "/api/parentescos").json()
+    return render_template("detalhe.html", p=pessoa, tipos=TIPOS_AJUDA, pedidos=pedidos, familia=familia,
+                           indicados=indicados, equipe=equipe, parentescos=parentescos,
+                           categorias=CATEGORIAS_PEDIDO, status_nomes=STATUS_PEDIDO)
 
 
 @app.route("/pessoas/<int:pessoa_id>/editar", methods=["GET", "POST"])
@@ -306,7 +389,7 @@ def editar_pessoa(pessoa_id):
 
 
 @app.post("/pessoas/<int:pessoa_id>/excluir")
-@login_obrigatorio
+@admin_obrigatorio
 def excluir_pessoa(pessoa_id):
     try:
         api("DELETE", f"/api/pessoas/{pessoa_id}")
@@ -349,7 +432,7 @@ def nova_ajuda(pessoa_id):
 
 
 @app.post("/ajudas/<int:ajuda_id>/excluir")
-@login_obrigatorio
+@admin_obrigatorio
 def excluir_ajuda(ajuda_id):
     pessoa_id = request.form.get("pessoa_id", type=int)
     try:
@@ -396,6 +479,16 @@ def nao_encontrado(e):
 @app.errorhandler(400)
 def requisicao_ruim(e):
     return render_template("erro.html", msg=getattr(e, "description", "Requisição inválida.")), 400
+
+
+
+
+@app.errorhandler(403)
+def proibido(e):
+    return render_template("erro.html", msg="Só o administrador pode acessar esta parte."), 403
+
+
+import rotas_extra  # noqa: E402,F401  (registra as telas novas)
 
 
 if __name__ == "__main__":

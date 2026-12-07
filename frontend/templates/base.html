@@ -8,22 +8,37 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=5">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=7">
   {% block head %}{% endblock %}
 </head>
 <body{% block body_classe %}{% endblock %}>
-  {% if session.get('logado') %}
+  {% if usuario %}
   <header class="topo">
     <a class="marca" href="{{ url_for('lista') }}"><i data-lucide="heart-handshake" class="icone"></i><span>Gabinete</span></a>
     <nav>
       <a class="nav-link{% if pagina_atual in ('lista', 'detalhe', 'editar_pessoa') %} ativo{% endif %}" href="{{ url_for('lista') }}"><i data-lucide="users" class="icone"></i><span>Pessoas</span></a>
       <a class="nav-link{% if pagina_atual == 'mapa' %} ativo{% endif %}" href="{{ url_for('mapa') }}"><i data-lucide="map" class="icone"></i><span>Mapa</span></a>
+      <a class="nav-link{% if pagina_atual == 'pedidos' %} ativo{% endif %}" href="{{ url_for('pedidos') }}"><i data-lucide="clipboard-list" class="icone"></i><span>Pedidos</span></a>
       <a class="nav-link{% if pagina_atual == 'aniversariantes' %} ativo{% endif %}" href="{{ url_for('aniversariantes') }}"><i data-lucide="cake" class="icone"></i><span>Aniversários</span></a>
+      {% if eh_admin %}<a class="nav-link{% if pagina_atual == 'painel' %} ativo{% endif %}" href="{{ url_for('painel') }}"><i data-lucide="chart-pie" class="icone"></i><span>Painel</span></a>{% endif %}
       <a class="btn btn-sm" href="{{ url_for('nova_pessoa') }}"><i data-lucide="plus" class="icone icone-p"></i><span>Nova pessoa</span></a>
-      <form method="post" action="{{ url_for('sair') }}" class="inline">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="nav-link link-sair" title="Sair" style="border:0;background:none;cursor:pointer;font:inherit"><i data-lucide="log-out" class="icone"></i></button>
-      </form>
+      <details class="menu-perfil">
+        <summary title="{{ usuario.nome }}"><i data-lucide="menu" class="icone"></i><span class="perfil-bolha">{{ usuario.nome|iniciais }}</span></summary>
+        <div class="menu-caixa">
+          <div class="menu-quem"><strong>{{ usuario.nome }}</strong><span>{{ 'Administrador' if eh_admin else 'Assessor' }}</span></div>
+          <a href="{{ url_for('liderancas') }}"><i data-lucide="award" class="icone"></i>Lideranças</a>
+          {% if eh_admin %}
+          <a href="{{ url_for('relatorios') }}"><i data-lucide="file-spreadsheet" class="icone"></i>Relatórios PDF e Excel</a>
+          <a href="{{ url_for('usuarios') }}"><i data-lucide="user-cog" class="icone"></i>Usuários da equipe</a>
+          <a href="{{ url_for('historico') }}"><i data-lucide="history" class="icone"></i>Histórico de alterações</a>
+          {% endif %}
+          <a href="{{ url_for('conta') }}"><i data-lucide="key-round" class="icone"></i>Trocar minha senha</a>
+          <form method="post" action="{{ url_for('sair') }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button><i data-lucide="log-out" class="icone"></i>Sair</button>
+          </form>
+        </div>
+      </details>
     </nav>
   </header>
   {% endif %}

@@ -1,0 +1,58 @@
+{% from "_whatsapp.html" import botao as whats %}
+{% macro cartao(pd, status_nomes, equipe, tipos, voltar, mostrar_pessoa=True) -%}
+<article class="pedido">
+  <div class="pedido-topo">
+    <div>
+      <div class="pedido-titulo">
+        {% if mostrar_pessoa %}<a class="link" href="{{ url_for('detalhe', pessoa_id=pd.pessoa_id) }}#pedidos">{{ pd.pessoa_nome }}</a> · {% endif %}{{ pd.categoria or 'Pedido' }}
+      </div>
+      <div class="pedido-meta">
+        <span class="etiqueta st-{{ pd.status }}">{{ status_nomes[pd.status] }}</span>
+        {% if pd.prioridade != 'normal' %}<span class="etiqueta pr-{{ pd.prioridade }}">Prioridade {{ pd.prioridade }}</span>{% endif %}
+        <span><i data-lucide="calendar" class="icone icone-p"></i> {{ pd.data_pedido|data }}</span>
+        {% if pd.status in ('pendente', 'andamento') %}<span>· há {{ pd.dias_aberto }} dia(s)</span>{% endif %}
+        {% if pd.responsavel_nome %}<span>· responsável: <strong>{{ pd.responsavel_nome }}</strong></span>{% endif %}
+        {% if mostrar_pessoa and pd.pessoa_bairro %}<span>· {{ pd.pessoa_bairro }}</span>{% endif %}
+      </div>
+    </div>
+    {% if mostrar_pessoa %}{{ whats(pd.pessoa_telefone, pd.pessoa_nome or '') }}{% endif %}
+  </div>
+  <p class="pedido-desc">{{ pd.descricao }}</p>
+  {% if pd.resolucao %}<div class="pedido-resolucao"><strong>Resultado:</strong> {{ pd.resolucao }}{% if pd.resolvido_em %} <span class="mudo">({{ pd.resolvido_em|data }})</span>{% endif %}{% if pd.ajuda_id %} · <span class="mudo">registrado no histórico de ajudas</span>{% endif %}</div>{% endif %}
+  <details>
+    <summary><i data-lucide="pencil" class="icone icone-p"></i>Atualizar andamento</summary>
+    <form method="post" action="{{ url_for('status_pedido', pedido_id=pd.id) }}" class="form-linha" data-pedido>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="voltar" value="{{ voltar }}">
+      <label>Situação
+        <select name="status">
+          {% for k, v in status_nomes.items() %}<option value="{{ k }}" {{ 'selected' if k == pd.status }}>{{ v }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Responsável
+        <select name="responsavel_id">
+          <option value="0">Ninguém</option>
+          {% for u in equipe %}<option value="{{ u.id }}" {{ 'selected' if u.id == pd.responsavel_id }}>{{ u.nome }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="cresce">O que foi feito<input name="resolucao" value="{{ pd.resolucao or '' }}" placeholder="Ex.: consulta marcada para 10/01"></label>
+      {% if not pd.ajuda_id %}
+      <label class="check cresce"><input type="checkbox" name="registrar_ajuda" value="1"> Ao marcar como resolvido, registrar também no histórico de ajudas</label>
+      <label>Tipo da ajuda
+        <select name="ajuda_tipo"><option value="">Mesmo do pedido</option>{% for t in tipos %}<option>{{ t }}</option>{% endfor %}</select>
+      </label>
+      <label>Valor (R$)<input name="ajuda_valor" inputmode="decimal" placeholder="0,00"></label>
+      {% endif %}
+      <div class="acoes">
+        <button class="btn btn-sm"><i data-lucide="check" class="icone icone-p"></i>Salvar</button>
+      </div>
+    </form>
+    {% if eh_admin %}
+    <form method="post" action="{{ url_for('excluir_pedido', pedido_id=pd.id) }}" onsubmit="return confirm('Excluir este pedido?')" style="margin-top:.6rem">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="voltar" value="{{ voltar }}">
+      <button class="link perigo">Excluir pedido</button>
+    </form>
+    {% endif %}
+  </details>
+</article>
+{%- endmacro %}

@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     cidade_padrao: str = "Eirunepé"
     uf_padrao: str = "AM"
     fuso: str = "America/Eirunepe"
+    # Primeiro administrador (criado só se ainda não existir nenhum usuário)
+    admin_nome: str = "Administrador"
+    admin_usuario: str = "aluisio"
+    admin_senha: str = "aluisio"
 
 
 settings = Settings()

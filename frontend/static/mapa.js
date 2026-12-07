@@ -101,14 +101,34 @@
   let modo = "grupos", escala = "valor", camada = null;
   const $ = (id) => document.getElementById(id);
 
+  // Zona/seção eleitoral: cada seção (as 9 com mais gente) ganha uma cor própria
+  const secaoDe = (p) => (p.zona_eleitoral || p.secao_eleitoral)
+    ? `Zona ${p.zona_eleitoral || "?"} · Seção ${p.secao_eleitoral || "?"}` : "Sem seção";
+  const CATEG = ["#ff385c", "#00a699", "#fc642d", "#7b0051", "#ffb400", "#007a87", "#484848", "#8ce071", "#b4a76c"];
+  const contSec = {};
+  todos.forEach((p) => { const s = secaoDe(p); contSec[s] = (contSec[s] || 0) + 1; });
+  const secoes = Object.keys(contSec).filter((s) => s !== "Sem seção").sort((a, b) => contSec[b] - contSec[a] || a.localeCompare(b, "pt-BR", { numeric: true }));
+  const principais = secoes.slice(0, CATEG.length);
+  ESCALAS.secao = {
+    titulo: "Zona / seção eleitoral",
+    faixas: [
+      ...principais.map((s, i) => ({ rotulo: s, cor: CATEG[i], testa: (p) => secaoDe(p) === s })),
+      ...(secoes.length > principais.length ? [{ rotulo: "Outras seções", cor: "#9a9a9a", testa: (p) => secaoDe(p) !== "Sem seção" }] : []),
+      { rotulo: "Sem seção", cor: CINZA, testa: () => true },
+    ],
+  };
+  [...secoes].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true })).concat(contSec["Sem seção"] ? ["Sem seção"] : [])
+    .forEach((s) => $("filtro-secao").insertAdjacentHTML("beforeend", `<option>${esc(s)}</option>`));
+
   const bairros = [...new Set(todos.map((p) => p.bairro || "Sem bairro"))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   bairros.forEach((b) => $("filtro-bairro").insertAdjacentHTML("beforeend", `<option>${esc(b)}</option>`));
 
   function filtrados() {
     const b = $("filtro-bairro").value;
+    const s = $("filtro-secao").value;
     const n = $("filtro-nome").value.trim().toLowerCase();
     return todos.filter((p) =>
-      (!b || (p.bairro || "Sem bairro") === b) && (!n || p.nome.toLowerCase().includes(n)));
+      (!b || (p.bairro || "Sem bairro") === b) && (!s || secaoDe(p) === s) && (!n || p.nome.toLowerCase().includes(n)));
   }
 
   function icone(cor) {
@@ -126,6 +146,7 @@
     return `<div class="popup">${foto}<div>
       <strong>${esc(p.nome)}</strong><br>
       <span class="mudo">${esc([p.bairro, p.cidade].filter(Boolean).join(" · "))}</span><br>
+      ${secaoDe(p) !== "Sem seção" ? `<span class="mudo">${esc(secaoDe(p))}</span><br>` : ""}
       ${p.total_ajudas} ajuda(s) · <strong>${brl.format(p.valor)}</strong><br>
       <span class="mudo">Última: ${dataBR(p.ultima_ajuda)}</span>
       <div class="popup-acoes"><a class="abrir" href="/pessoas/${p.id}">Abrir ficha</a>
@@ -138,7 +159,11 @@
     const filhos = cluster.getAllChildMarkers();
     const faixas = ESCALAS[escala].faixas;
     let maior = 0;
-    filhos.forEach((m) => { maior = Math.max(maior, faixas.indexOf(faixaDe(m.options.pessoa, escala))); });
+    if (escala === "secao") { // categoria: cor da seção mais comum no grupo
+      const cont = {};
+      filhos.forEach((m) => { const i = faixas.indexOf(faixaDe(m.options.pessoa, escala)); cont[i] = (cont[i] || 0) + 1; });
+      maior = +Object.keys(cont).sort((x, y) => cont[y] - cont[x])[0];
+    } else filhos.forEach((m) => { maior = Math.max(maior, faixas.indexOf(faixaDe(m.options.pessoa, escala))); });
     const n = cluster.getChildCount();
     const tam = n < 10 ? 34 : n < 50 ? 42 : 52;
     return L.divIcon({
@@ -206,6 +231,18 @@
     $("tabela-bairros").querySelector("tbody").innerHTML = linhas.length
       ? linhas.map(([b, d]) => `<tr data-bairro="${esc(b)}"><td>${esc(b)}</td><td class="num">${d.n}</td><td class="num">${brl.format(d.valor)}</td></tr>`).join("")
       : `<tr><td colspan="3" class="vazio">Nenhuma pessoa no mapa.</td></tr>`;
+
+    // tabela por seção eleitoral
+    const porSecao = {};
+    lista.forEach((p) => {
+      const s = secaoDe(p);
+      porSecao[s] ??= { n: 0, valor: 0 };
+      porSecao[s].n++; porSecao[s].valor += p.valor;
+    });
+    const ls = Object.entries(porSecao).sort((a, b) => (a[0] === "Sem seção") - (b[0] === "Sem seção") || b[1].n - a[1].n);
+    $("tabela-secoes").querySelector("tbody").innerHTML = ls.length
+      ? ls.map(([s, d]) => `<tr data-secao="${esc(s)}"><td>${esc(s)}</td><td class="num">${d.n}</td><td class="num">${brl.format(d.valor)}</td></tr>`).join("")
+      : `<tr><td colspan="3" class="vazio">Nenhuma pessoa no mapa.</td></tr>`;
   }
 
   // ---------------------------------------------------------------- eventos
@@ -217,6 +254,13 @@
   });
   $("cor-por").addEventListener("change", (ev) => { escala = ev.target.value; desenhar(false); });
   $("filtro-bairro").addEventListener("change", () => desenhar(true));
+  $("filtro-secao").addEventListener("change", () => desenhar(true));
+  $("tabela-secoes").addEventListener("click", (ev) => {
+    const tr = ev.target.closest("tr[data-secao]"); if (!tr) return;
+    const sel = $("filtro-secao");
+    sel.value = sel.value === tr.dataset.secao ? "" : tr.dataset.secao;
+    desenhar(true);
+  });
   let t; $("filtro-nome").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => desenhar(true), 250); });
   $("tabela-bairros").addEventListener("click", (ev) => {
     const tr = ev.target.closest("tr[data-bairro]"); if (!tr) return;

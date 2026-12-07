@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block titulo %}Painel{% endblock %}
+{% block corpo %}
+<div class="cabecalho-secao">
+  <div>
+    <h1>Painel</h1>
+    <p class="mudo" style="margin:-.8rem 0 0">De {{ d.inicio|data }} a {{ d.fim|data }}</p>
+  </div>
+  <form method="get" class="filtro-periodo">
+    <label>De<input type="date" name="inicio" value="{{ d.inicio }}"></label>
+    <label>Até<input type="date" name="fim" value="{{ d.fim }}"></label>
+    <button class="btn btn-sm">Ver</button>
+  </form>
+</div>
+
+{% set k = d.kpis %}
+<div class="kpis">
+  <div class="kpi"><span>Valor ajudado</span><strong>{{ k.valor|reais }}</strong><small>no período</small></div>
+  <div class="kpi"><span>Ajudas</span><strong>{{ k.ajudas }}</strong><small>registradas</small></div>
+  <div class="kpi"><span>Pessoas atendidas</span><strong>{{ k.pessoas_atendidas }}</strong><small>no período</small></div>
+  <div class="kpi"><span>Novos cadastros</span><strong>{{ k.novos_cadastros }}</strong><small>de {{ k.total_pessoas }} no total</small></div>
+  <a class="kpi" href="{{ url_for('pedidos') }}"><span>Pedidos em aberto</span><strong>{{ k.pedidos_abertos }}</strong><small>ver pedidos ›</small></a>
+</div>
+
+<div class="graficos">
+  <div class="grafico" style="grid-column:1/-1">
+    <h3>Ajudas mês a mês</h3><p class="mudo">Últimos 12 meses até {{ d.fim|data }}</p>
+    <div class="grafico-alto"><canvas id="g-mes"></canvas></div>
+  </div>
+  <div class="grafico">
+    <h3>Por tipo de ajuda</h3><p class="mudo">Valor no período</p>
+    <div class="grafico-alto"><canvas id="g-tipo"></canvas></div>
+  </div>
+  <div class="grafico">
+    <h3>Por bairro</h3><p class="mudo">Valor no período (12 maiores)</p>
+    <div class="grafico-alto"><canvas id="g-bairro"></canvas></div>
+  </div>
+  <div class="grafico">
+    <h3>Pedidos</h3><p class="mudo">Situação de todos os pedidos</p>
+    <div class="grafico-alto"><canvas id="g-pedidos"></canvas></div>
+  </div>
+  <div class="grafico">
+    <h3>Por quem registrou</h3><p class="mudo">Ajudas lançadas por cada pessoa da equipe no período</p>
+    {% if d.por_usuario %}
+    <table class="tabela-simples">
+      <thead><tr><th>Equipe</th><th>Ajudas</th><th>Valor</th></tr></thead>
+      <tbody>{% set mx = (d.por_usuario|map(attribute='ajudas')|max) or 1 %}
+      {% for u in d.por_usuario %}<tr><td>{{ u.nome }}<div class="barra-mini"><span style="width:{{ (u.ajudas / mx * 100)|round }}%"></span></div></td><td>{{ u.ajudas }}</td><td>{{ u.valor|reais }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="mudo">Nenhuma ajuda no período.</p>{% endif %}
+  </div>
+  <div class="grafico">
+    <h3>Por seção eleitoral</h3><p class="mudo">Pessoas cadastradas e total já ajudado</p>
+    {% if d.por_secao %}
+    <table class="tabela-simples">
+      <thead><tr><th>Zona / seção</th><th>Pessoas</th><th>Valor</th></tr></thead>
+      <tbody>{% set mx = (d.por_secao|map(attribute='pessoas')|max) or 1 %}
+      {% for s in d.por_secao[:15] %}<tr><td>{{ s.nome }}<div class="barra-mini"><span style="width:{{ (s.pessoas / mx * 100)|round }}%"></span></div></td><td>{{ s.pessoas }}</td><td>{{ s.valor|reais }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="mudo">Sem dados.</p>{% endif %}
+  </div>
+  <div class="grafico">
+    <h3>Lideranças</h3><p class="mudo">Quem mais indicou pessoas</p>
+    {% if d.liderancas %}
+    <table class="tabela-simples">
+      <thead><tr><th>Liderança</th><th>Bairro</th><th>Indicados</th></tr></thead>
+      <tbody>{% for l in d.liderancas %}<tr><td><a class="link" href="{{ url_for('detalhe', pessoa_id=l.id) }}">{{ l.nome }}</a></td><td class="mudo">{{ l.bairro or '—' }}</td><td><strong>{{ l.indicados }}</strong></td></tr>{% endfor %}</tbody>
+    </table>
+    <p style="margin:.8rem 0 0"><a class="link" href="{{ url_for('liderancas') }}">Ver todas ›</a></p>
+    {% else %}<p class="mudo">Ninguém marcado como indicação ainda.</p>{% endif %}
+  </div>
+</div>
+<script id="dados-painel" type="application/json">{{ {"mes": d.por_mes, "tipo": d.por_tipo, "bairro": d.por_bairro, "pedidos": d.pedidos, "status": status_nomes}|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById('dados-painel').textContent);
+  if (!window.Chart) return;
+  Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+  Chart.defaults.color = '#717171';
+  Chart.defaults.plugins.legend.labels.usePointStyle = true;
+  const CORAL = '#ff385c', CORES = ['#ff385c', '#00a699', '#fc642d', '#484848', '#7b0051', '#ffb400', '#007a87', '#8ce071', '#b4a76c', '#c0c0c0'];
+  const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+  const nomeMes = m => { const [a, n] = m.split('-'); return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+n - 1] + '/' + a.slice(2); };
+  const grade = { color: '#ebebeb' };
+  const vazio = (id, txt) => { const c = document.getElementById(id); c.parentNode.innerHTML = '<p class="mudo">' + txt + '</p>'; };
+
+  new Chart(document.getElementById('g-mes'), {
+    data: {
+      labels: D.mes.map(m => nomeMes(m.mes)),
+      datasets: [
+        { type: 'bar', label: 'Valor (R$)', data: D.mes.map(m => m.valor), backgroundColor: CORAL, borderRadius: 8, yAxisID: 'y', order: 2 },
+        { type: 'line', label: 'Pessoas atendidas', data: D.mes.map(m => m.pessoas), borderColor: '#00a699', backgroundColor: '#00a699', tension: .35, yAxisID: 'y2', order: 1 },
+      ],
+    },
+    options: {
+      maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      scales: { x: { grid: { display: false } }, y: { grid: grade, ticks: { callback: brl } }, y2: { position: 'right', grid: { display: false }, beginAtZero: true, ticks: { precision: 0 } } },
+      plugins: { tooltip: { callbacks: { label: c => c.dataset.yAxisID === 'y' ? ' ' + brl(c.raw) : ' ' + c.raw + ' pessoa(s)' } } },
+    },
+  });
+
+  if (D.tipo.length) new Chart(document.getElementById('g-tipo'), {
+    type: 'doughnut',
+    data: { labels: D.tipo.map(t => t.nome), datasets: [{ data: D.tipo.map(t => t.valor || t.ajudas), backgroundColor: CORES, borderWidth: 2, borderColor: '#fff' }] },
+    options: { maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'right' }, tooltip: { callbacks: { label: c => ' ' + brl(D.tipo[c.dataIndex].valor) + ' · ' + D.tipo[c.dataIndex].ajudas + ' ajuda(s)' } } } },
+  }); else vazio('g-tipo', 'Nenhuma ajuda no período.');
+
+  if (D.bairro.length) new Chart(document.getElementById('g-bairro'), {
+    type: 'bar',
+    data: { labels: D.bairro.map(b => b.nome), datasets: [{ label: 'Valor', data: D.bairro.map(b => b.valor), backgroundColor: CORAL, borderRadius: 6 }] },
+    options: { indexAxis: 'y', maintainAspectRatio: false, scales: { x: { grid: grade, ticks: { callback: brl } }, y: { grid: { display: false } } },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + brl(c.raw) + ' · ' + D.bairro[c.dataIndex].pessoas + ' pessoa(s)' } } } },
+  }); else vazio('g-bairro', 'Nenhuma ajuda no período.');
+
+  const st = Object.keys(D.pedidos), totalPed = st.reduce((s, k) => s + D.pedidos[k], 0);
+  if (totalPed) new Chart(document.getElementById('g-pedidos'), {
+    type: 'doughnut',
+    data: { labels: st.map(k => D.status[k]), datasets: [{ data: st.map(k => D.pedidos[k]), backgroundColor: ['#ffb400', '#007a87', '#00a699', '#c13515'], borderWidth: 2, borderColor: '#fff' }] },
+    options: { maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'right' } } },
+  }); else vazio('g-pedidos', 'Nenhum pedido registrado ainda.');
+})();
+</script>
+{% endblock %}

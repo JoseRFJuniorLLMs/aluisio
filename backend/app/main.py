@@ -1,34 +1,32 @@
 import logging
 import math
-import secrets
 import threading
 import time
 import uuid
 from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 try:
     import fcntl
 except ImportError:  # Windows (desenvolvimento)
     fcntl = None
 
-from sqlalchemy import func, or_, select
-from sqlalchemy.exc import IntegrityError, ProgrammingError
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
 from . import geocode, models, schemas
 from .config import settings
 from .cpf import so_digitos
-from .db import Base, SessionLocal, engine, get_db
-
-
-def exigir_chave(x_api_key: str = Header(default="")):
-    if not secrets.compare_digest(x_api_key, settings.api_key):
-        raise HTTPException(status_code=401, detail="Chave de API inválida")
-
+from .db import SessionLocal, get_db
+from .migracoes import migrar
+from .seguranca import (
+    auditar, criar_admin_inicial, diferencas, exigir_admin, exigir_chave, ip_cliente,
+    usuario_atual,
+)
 
 app = FastAPI(
     title="Aluisio API - Cadastro de pessoas ajudadas",
@@ -39,16 +37,26 @@ app = FastAPI(
 
 
 @app.on_event("startup")
-def criar_tabelas():
-    # Com vários workers, dois podem tentar criar as tabelas ao mesmo tempo.
-    for tentativa in range(3):
+def preparar_banco():
+    # Com vários workers, dois podem tentar migrar ao mesmo tempo.
+    for tentativa in range(5):
         try:
-            Base.metadata.create_all(engine)
+            migrar()
+            with SessionLocal() as db:
+                criar_admin_inicial(db)
             return
-        except (IntegrityError, ProgrammingError):
-            if tentativa == 2:
+        except (IntegrityError, ProgrammingError, OperationalError):
+            if tentativa == 4:
                 raise
-            time.sleep(1)
+            time.sleep(1 + tentativa)
+
+
+from . import rotas_admin, rotas_pedidos, rotas_relatorios, rotas_vinculos  # noqa: E402
+
+app.include_router(rotas_admin.r)
+app.include_router(rotas_pedidos.r)
+app.include_router(rotas_relatorios.r)
+app.include_router(rotas_vinculos.r)
 
 
 @app.get("/api/health")
@@ -143,13 +151,58 @@ def _localizar_pendentes() -> None:
 
 
 api = Depends(exigir_chave)
+UsuarioAtual = Depends(usuario_atual)
+Admin = Depends(exigir_admin)
 
 
-@app.get("/api/pessoas", response_model=schemas.Pagina, dependencies=[api])
+def _nomes_usuarios(db: Session, ids) -> dict[int, str]:
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    return dict(db.execute(select(models.Usuario.id, models.Usuario.nome).where(models.Usuario.id.in_(ids))).all())
+
+
+def _pessoa_completa(db: Session, pessoa: models.Pessoa) -> schemas.PessoaOut:
+    out = _pessoa_out(pessoa)
+    nomes = _nomes_usuarios(db, [pessoa.criado_por_id, pessoa.atualizado_por_id, *[a.registrado_por_id for a in pessoa.ajudas]])
+    out.criado_por_nome = nomes.get(pessoa.criado_por_id)
+    out.atualizado_por_nome = nomes.get(pessoa.atualizado_por_id)
+    for a in out.ajudas:
+        a.registrado_por_nome = nomes.get(a.registrado_por_id)
+    if pessoa.indicado_por_id:
+        ind = db.get(models.Pessoa, pessoa.indicado_por_id)
+        out.indicado_por_nome = ind.nome if ind else None
+    out.total_indicados = db.scalar(
+        select(func.count(models.Pessoa.id)).where(models.Pessoa.indicado_por_id == pessoa.id)) or 0
+    return out
+
+
+def _checar_indicacao(db: Session, pessoa_id: int | None, indicado_por_id: int | None) -> None:
+    if not indicado_por_id:
+        return
+    if indicado_por_id == pessoa_id:
+        raise HTTPException(422, "A pessoa não pode ter indicado a si mesma.")
+    if not db.get(models.Pessoa, indicado_por_id):
+        raise HTTPException(422, "Quem indicou não foi encontrado.")
+
+
+CAMPOS_AUDITADOS = [
+    "cpf", "nome", "titulo_eleitor", "zona_eleitoral", "secao_eleitoral", "data_nascimento", "telefone",
+    "email", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "observacoes",
+    "indicado_por_id",
+]
+
+
+def _foto(p):
+    return {c: getattr(p, c) for c in CAMPOS_AUDITADOS}
+
+
+@app.get("/api/pessoas", response_model=schemas.Pagina, dependencies=[api, UsuarioAtual])
 def listar_pessoas(
     q: str = Query(default="", description="CPF, título de eleitor ou nome"),
     pagina: int = Query(default=1, ge=1),
     tamanho: int = Query(default=20, ge=1, le=100),
+    indicado_por: int | None = None,
     db: Session = Depends(get_db),
 ):
     consulta = select(models.Pessoa)
@@ -163,6 +216,8 @@ def listar_pessoas(
                 models.Pessoa.titulo_eleitor.like(f"{digitos}%"),
             ]
         consulta = consulta.where(or_(*filtros))
+    if indicado_por:
+        consulta = consulta.where(models.Pessoa.indicado_por_id == indicado_por)
     total = db.scalar(select(func.count()).select_from(consulta.subquery())) or 0
     pessoas = db.scalars(
         consulta.order_by(models.Pessoa.nome).offset((pagina - 1) * tamanho).limit(tamanho)
@@ -182,10 +237,14 @@ def listar_pessoas(
 
 
 @app.post("/api/pessoas", response_model=schemas.PessoaOut, status_code=201, dependencies=[api])
-def criar_pessoa(dados: schemas.PessoaCriar, db: Session = Depends(get_db)):
-    pessoa = models.Pessoa(**dados.model_dump())
+def criar_pessoa(dados: schemas.PessoaCriar, u: models.Usuario = UsuarioAtual,
+                 ip: str = Depends(ip_cliente), db: Session = Depends(get_db)):
+    _checar_indicacao(db, None, dados.indicado_por_id)
+    pessoa = models.Pessoa(**dados.model_dump(), criado_por_id=u.id, atualizado_por_id=u.id)
     db.add(pessoa)
     try:
+        db.flush()
+        auditar(db, u, "criou", "pessoa", pessoa.id, {"nome": pessoa.nome}, ip)
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -193,22 +252,29 @@ def criar_pessoa(dados: schemas.PessoaCriar, db: Session = Depends(get_db)):
     if pessoa.latitude is None:
         _auto_localizar(db, pessoa)
     db.refresh(pessoa)
-    return _pessoa_out(pessoa)
+    return _pessoa_completa(db, pessoa)
 
 
-@app.get("/api/pessoas/{pessoa_id}", response_model=schemas.PessoaOut, dependencies=[api])
+@app.get("/api/pessoas/{pessoa_id}", response_model=schemas.PessoaOut, dependencies=[api, UsuarioAtual])
 def obter_pessoa(pessoa_id: int, db: Session = Depends(get_db)):
-    return _pessoa_out(_buscar(db, pessoa_id))
+    return _pessoa_completa(db, _buscar(db, pessoa_id))
 
 
 @app.put("/api/pessoas/{pessoa_id}", response_model=schemas.PessoaOut, dependencies=[api])
-def atualizar_pessoa(pessoa_id: int, dados: schemas.PessoaAtualizar, db: Session = Depends(get_db)):
+def atualizar_pessoa(pessoa_id: int, dados: schemas.PessoaAtualizar, u: models.Usuario = UsuarioAtual,
+                     ip: str = Depends(ip_cliente), db: Session = Depends(get_db)):
     pessoa = _buscar(db, pessoa_id)
+    _checar_indicacao(db, pessoa_id, dados.indicado_por_id)
+    antes = _foto(pessoa)
     antes_end = _endereco(pessoa)
     antes_geo = (pessoa.latitude, pessoa.longitude)
     novos = dados.model_dump()
     for campo, valor in novos.items():
         setattr(pessoa, campo, valor)
+    pessoa.atualizado_por_id = u.id
+    mudancas = diferencas(antes, _foto(pessoa))
+    if mudancas:
+        auditar(db, u, "editou", "pessoa", pessoa.id, mudancas, ip)
     try:
         db.commit()
     except IntegrityError:
@@ -220,13 +286,18 @@ def atualizar_pessoa(pessoa_id: int, dados: schemas.PessoaAtualizar, db: Session
     if pessoa.latitude is None or (mudou_end and not mexeu_geo):
         _auto_localizar(db, pessoa)
     db.refresh(pessoa)
-    return _pessoa_out(pessoa)
+    return _pessoa_completa(db, pessoa)
 
 
 @app.delete("/api/pessoas/{pessoa_id}", status_code=204, dependencies=[api])
-def excluir_pessoa(pessoa_id: int, db: Session = Depends(get_db)):
+def excluir_pessoa(pessoa_id: int, u: models.Usuario = Admin, ip: str = Depends(ip_cliente),
+                   db: Session = Depends(get_db)):
     pessoa = _buscar(db, pessoa_id)
     arquivo = pessoa.foto_arquivo
+    auditar(db, u, "excluiu", "pessoa", pessoa.id, {"nome": pessoa.nome, "cpf": pessoa.cpf}, ip)
+    db.execute(update(models.Pessoa).where(models.Pessoa.indicado_por_id == pessoa_id).values(indicado_por_id=None))
+    db.query(models.Pedido).filter(models.Pedido.pessoa_id == pessoa_id).delete()
+    db.query(models.Vinculo).filter(or_(models.Vinculo.pessoa_id == pessoa_id, models.Vinculo.parente_id == pessoa_id)).delete()
     db.delete(pessoa)
     db.commit()
     if arquivo:
@@ -234,7 +305,8 @@ def excluir_pessoa(pessoa_id: int, db: Session = Depends(get_db)):
 
 
 @app.put("/api/pessoas/{pessoa_id}/foto", response_model=schemas.PessoaOut, dependencies=[api])
-async def enviar_foto(pessoa_id: int, foto: UploadFile = File(...), db: Session = Depends(get_db)):
+async def enviar_foto(pessoa_id: int, foto: UploadFile = File(...), u: models.Usuario = UsuarioAtual,
+                      ip: str = Depends(ip_cliente), db: Session = Depends(get_db)):
     pessoa = _buscar(db, pessoa_id)
     ext = TIPOS_FOTO.get(foto.content_type or "")
     if not ext:
@@ -246,14 +318,16 @@ async def enviar_foto(pessoa_id: int, foto: UploadFile = File(...), db: Session 
     (settings.upload_dir / nome).write_bytes(conteudo)
     antigo = pessoa.foto_arquivo
     pessoa.foto_arquivo = nome
+    pessoa.atualizado_por_id = u.id
+    auditar(db, u, "trocou foto", "pessoa", pessoa.id, None, ip)
     db.commit()
     if antigo:
         (settings.upload_dir / antigo).unlink(missing_ok=True)
     db.refresh(pessoa)
-    return _pessoa_out(pessoa)
+    return _pessoa_completa(db, pessoa)
 
 
-@app.get("/api/pessoas/{pessoa_id}/foto", dependencies=[api])
+@app.get("/api/pessoas/{pessoa_id}/foto", dependencies=[api, UsuarioAtual])
 def obter_foto(pessoa_id: int, db: Session = Depends(get_db)):
     pessoa = _buscar(db, pessoa_id)
     if not pessoa.foto_arquivo or not (settings.upload_dir / pessoa.foto_arquivo).exists():
@@ -262,31 +336,39 @@ def obter_foto(pessoa_id: int, db: Session = Depends(get_db)):
 
 
 @app.post("/api/pessoas/{pessoa_id}/ajudas", response_model=schemas.AjudaOut, status_code=201, dependencies=[api])
-def registrar_ajuda(pessoa_id: int, dados: schemas.AjudaCriar, db: Session = Depends(get_db)):
+def registrar_ajuda(pessoa_id: int, dados: schemas.AjudaCriar, u: models.Usuario = UsuarioAtual,
+                    ip: str = Depends(ip_cliente), db: Session = Depends(get_db)):
     _buscar(db, pessoa_id)
-    ajuda = models.Ajuda(pessoa_id=pessoa_id, **dados.model_dump())
+    ajuda = models.Ajuda(pessoa_id=pessoa_id, registrado_por_id=u.id, **dados.model_dump())
     db.add(ajuda)
+    db.flush()
+    auditar(db, u, "registrou ajuda", "pessoa", pessoa_id,
+            {"ajuda_id": ajuda.id, "tipo": ajuda.tipo, "valor": ajuda.valor, "descricao": ajuda.descricao}, ip)
     db.commit()
     db.refresh(ajuda)
     return ajuda
 
 
 @app.delete("/api/ajudas/{ajuda_id}", status_code=204, dependencies=[api])
-def excluir_ajuda(ajuda_id: int, db: Session = Depends(get_db)):
+def excluir_ajuda(ajuda_id: int, u: models.Usuario = Admin, ip: str = Depends(ip_cliente),
+                  db: Session = Depends(get_db)):
     ajuda = db.get(models.Ajuda, ajuda_id)
     if not ajuda:
         raise HTTPException(status_code=404, detail="Ajuda não encontrada")
+    auditar(db, u, "excluiu ajuda", "pessoa", ajuda.pessoa_id,
+            {"ajuda_id": ajuda.id, "tipo": ajuda.tipo, "valor": ajuda.valor, "descricao": ajuda.descricao}, ip)
+    db.query(models.Pedido).filter(models.Pedido.ajuda_id == ajuda_id).update({"ajuda_id": None})
     db.delete(ajuda)
     db.commit()
 
 
-@app.post("/api/localizar-pendentes", status_code=202, dependencies=[api])
+@app.post("/api/localizar-pendentes", status_code=202, dependencies=[api, UsuarioAtual])
 def localizar_pendentes():
     threading.Thread(target=_localizar_pendentes, daemon=True).start()
     return {"iniciado": True}
 
 
-@app.get("/api/mapa", response_model=schemas.Mapa, dependencies=[api])
+@app.get("/api/mapa", response_model=schemas.Mapa, dependencies=[api, UsuarioAtual])
 def pontos_mapa(db: Session = Depends(get_db)):
     # Quem tem endereço mas ainda não tem ponto é localizado em segundo plano.
     threading.Thread(target=_localizar_pendentes, daemon=True).start()
@@ -301,6 +383,7 @@ def pontos_mapa(db: Session = Depends(get_db)):
             id=p.id, nome=p.nome, bairro=p.bairro, cidade=p.cidade,
             latitude=p.latitude, longitude=p.longitude,
             total_ajudas=n, valor_total=valor, ultima_ajuda=ultima, tem_foto=bool(p.foto_arquivo), telefone=p.telefone,
+            zona_eleitoral=p.zona_eleitoral, secao_eleitoral=p.secao_eleitoral, indicado_por_id=p.indicado_por_id,
         ))
     return schemas.Mapa(
         pontos=pontos,
@@ -319,7 +402,7 @@ def _aniversario_em(nasc: date, ano: int) -> date:
         return date(ano, 2, 28)
 
 
-@app.get("/api/aniversariantes", response_model=list[schemas.Aniversariante], dependencies=[api])
+@app.get("/api/aniversariantes", response_model=list[schemas.Aniversariante], dependencies=[api, UsuarioAtual])
 def aniversariantes(
     periodo: str = Query(default="hoje", pattern="^(hoje|semana|mes)$"),
     db: Session = Depends(get_db),
@@ -351,7 +434,7 @@ def aniversariantes(
     return lista
 
 
-@app.get("/api/resumo", response_model=schemas.Resumo, dependencies=[api])
+@app.get("/api/resumo", response_model=schemas.Resumo, dependencies=[api, UsuarioAtual])
 def resumo(db: Session = Depends(get_db)):
     return schemas.Resumo(
         pessoas=db.scalar(select(func.count(models.Pessoa.id))) or 0,

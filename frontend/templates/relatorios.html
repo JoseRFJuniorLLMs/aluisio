@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titulo %}Relatórios{% endblock %}
+{% block corpo %}
+<div class="cabecalho-secao"><h1>Relatórios</h1></div>
+<nav class="abas">
+  <a class="aba {{ 'ativo' if tipo == 'ajudas' }}" href="{{ url_for('relatorios', tipo='ajudas') }}"><i data-lucide="hand-coins" class="icone icone-p"></i>Ajudas</a>
+  <a class="aba {{ 'ativo' if tipo == 'pessoas' }}" href="{{ url_for('relatorios', tipo='pessoas') }}"><i data-lucide="users" class="icone icone-p"></i>Pessoas</a>
+</nav>
+<section class="cartao">
+  <form method="get" id="form-rel">
+    <input type="hidden" name="tipo" value="{{ tipo }}">
+    <div class="filtros-rel">
+      {% if tipo == 'ajudas' %}
+      <label>De<input type="date" name="inicio" value="{{ f.inicio or '' }}"></label>
+      <label>Até<input type="date" name="fim" value="{{ f.fim or '' }}"></label>
+      <label>Tipo<select name="tipo_ajuda"><option value="">Todos</option>{% for t in opcoes.tipos %}<option {{ 'selected' if f.get('tipo_ajuda') == t }}>{{ t }}</option>{% endfor %}</select></label>
+      {% endif %}
+      <label>Bairro<select name="bairro"><option value="">Todos</option>{% for b in opcoes.bairros %}<option {{ 'selected' if f.bairro == b }}>{{ b }}</option>{% endfor %}</select></label>
+      <label>Zona<select name="zona"><option value="">Todas</option>{% for z in opcoes.zonas %}<option {{ 'selected' if f.zona == z }}>{{ z }}</option>{% endfor %}</select></label>
+      <label>Seção<select name="secao"><option value="">Todas</option>{% for s in opcoes.secoes %}<option {{ 'selected' if f.secao == s }}>{{ s }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="acoes-rel">
+      <button class="btn" name="ver" value="1"><i data-lucide="eye" class="icone icone-p"></i>Ver na tela</button>
+      <button class="btn btn-claro" formaction="{{ url_for('exportar', tipo=tipo, formato='xlsx') }}"><i data-lucide="file-spreadsheet" class="icone icone-p"></i>Baixar Excel</button>
+      <button class="btn btn-claro" formaction="{{ url_for('exportar', tipo=tipo, formato='pdf') }}"><i data-lucide="file-text" class="icone icone-p"></i>Baixar PDF</button>
+    </div>
+  </form>
+</section>
+
+{% if dados %}
+<p><strong>{{ dados.linhas|length }}</strong> linha(s){% if tipo == 'ajudas' %} · {{ dados.pessoas }} pessoa(s){% endif %} · total <strong>{{ dados.total_valor|reais }}</strong></p>
+{% if dados.linhas %}
+<div class="tabela-wrap-rel">
+<table class="tabela-simples">
+  {% if tipo == 'ajudas' %}
+  <thead><tr><th>Data</th><th>Nome</th><th>CPF</th><th>Zona/Seção</th><th>Bairro</th><th>Tipo</th><th>Descrição</th><th>Valor</th><th>Registrado por</th></tr></thead>
+  <tbody>{% for l in dados.linhas %}<tr>
+    <td>{{ l.data|data }}</td><td><a class="link" href="{{ url_for('detalhe', pessoa_id=l.pessoa_id) }}">{{ l.nome }}</a></td><td>{{ l.cpf|cpf }}</td>
+    <td>{{ [l.zona, l.secao]|select|join('/') }}</td><td>{{ l.bairro or '' }}</td><td>{{ l.tipo or '' }}</td><td class="quebra">{{ l.descricao }}</td>
+    <td>{{ l.valor|reais }}</td><td class="mudo">{{ l.registrado_por or '' }}</td></tr>{% endfor %}</tbody>
+  {% else %}
+  <thead><tr><th>Nome</th><th>CPF</th><th>Título</th><th>Zona/Seção</th><th>Nascimento</th><th>Telefone</th><th>Bairro</th><th>Ajudas</th><th>Total</th><th>Última ajuda</th></tr></thead>
+  <tbody>{% for l in dados.linhas %}<tr>
+    <td>{{ l.nome }}</td><td>{{ l.cpf|cpf }}</td><td>{{ l.titulo|titulo }}</td><td>{{ [l.zona, l.secao]|select|join('/') }}</td>
+    <td>{{ l.nascimento|data }}</td><td>{{ l.telefone|telefone }}</td><td>{{ l.bairro or '' }}</td><td>{{ l.ajudas }}</td><td>{{ l.valor|reais }}</td><td>{{ l.ultima_ajuda|data }}</td></tr>{% endfor %}</tbody>
+  {% endif %}
+</table>
+</div>
+{% else %}<div class="vazio-grande"><i data-lucide="file-search" class="icone"></i><p>Nada encontrado com esses filtros.</p></div>{% endif %}
+{% endif %}
+{% endblock %}
