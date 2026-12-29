@@ -477,3 +477,21 @@ a.pessoa-mini { border: 0; padding: 0; background: none; display: inline-flex; }
 .conf-alta { background: var(--ok-claro); color: var(--ok); }
 .conf-media { background: #fff4e5; color: #b25e09; }
 .conf-baixa { background: var(--fundo-2); color: var(--mudo); }
+
+/* ------------------------------------------------------------ central de relatórios */
+.rel-cat-titulo { font-size: 1.05rem; margin: 1.4rem 0 .7rem; color: var(--texto-2); }
+.rel-hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .8rem; margin-bottom: .5rem; }
+.rel-card { display: flex; gap: .85rem; align-items: flex-start; padding: 1rem 1.05rem; background: #fff; border: 1px solid var(--linha); border-radius: var(--raio); box-shadow: var(--sombra-leve); transition: border-color .15s, box-shadow .15s, transform .1s; }
+.rel-card:hover { border-color: var(--coral); box-shadow: var(--sombra); transform: translateY(-1px); }
+.rel-card.ativo { border-color: var(--coral); background: var(--coral-claro); }
+.rel-card strong { display: block; font-size: .96rem; margin-bottom: .2rem; }
+.rel-card small { display: block; color: var(--mudo); font-size: .82rem; line-height: 1.35; }
+.rel-icone { width: 40px; height: 40px; border-radius: 12px; background: var(--coral-claro); color: var(--coral); display: grid; place-items: center; flex: none; }
+.rel-card.ativo .rel-icone { background: var(--coral); color: #fff; }
+.rel-totais td { border-top: 2px solid var(--texto); background: var(--fundo-2); }
+@media print {
+  .topo, .nao-imprimir { display: none !important; }
+  .conteudo { max-width: none; padding: 0; }
+  .tabela-wrap-rel { overflow: visible; border: 0; }
+  .tabela-wrap-rel table { min-width: 0; font-size: .78rem; }
+}

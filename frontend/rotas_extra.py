@@ -226,92 +226,125 @@ def painel():
     return render_template("painel.html", d=dados, status_nomes=STATUS_PEDIDO)
 
 
-# ---------------------------------------------------------------- relatórios
-FILTROS_AJUDAS = ("inicio", "fim", "bairro", "tipo", "zona", "secao")
-FILTROS_PESSOAS = ("bairro", "zona", "secao")
+# ---------------------------------------------------------------- relatórios (central com 21 relatórios)
+FILTROS_RELATORIO = (
+    "inicio", "fim", "bairro", "tipo_ajuda", "zona", "secao",
+    "status_pedido", "categoria_pedido", "mes",
+)
 
 
-def _filtros(nomes):
-    # "tipo" na URL é o tipo do relatório; o tipo da ajuda vem em "tipo_ajuda"
-    out = {k: request.args.get(k) for k in nomes if k != "tipo" and request.args.get(k)}
-    if "tipo" in nomes and request.args.get("tipo_ajuda"):
-        out["tipo"] = request.args["tipo_ajuda"]
+def _filtros_dinamicos():
+    out = {}
+    for k in FILTROS_RELATORIO:
+        v = (request.args.get(k) or "").strip()
+        if v:
+            out[k] = v
     return out
+
+
+def _agrupar_catalogo(catalogo):
+    ordem = []
+    grupos = {}
+    for item in catalogo:
+        cat = item["categoria"]
+        if cat not in grupos:
+            grupos[cat] = []
+            ordem.append(cat)
+        grupos[cat].append(item)
+    return [(cat, grupos[cat]) for cat in ordem]
 
 
 @app.get("/relatorios")
 @admin_obrigatorio
 def relatorios():
-    tipo = request.args.get("tipo", "ajudas")
-    opcoes = api("GET", "/api/relatorio/opcoes").json()
+    cat_resp = api("GET", "/api/relatorio/catalogo").json()
+    catalogo = cat_resp["catalogo"]
+    opcoes = cat_resp["opcoes"]
+    slugs = {c["slug"] for c in catalogo}
+    tipo = (request.args.get("tipo") or "").strip()
+    if tipo and tipo not in slugs:
+        tipo = ""
     dados = None
-    if request.args.get("ver"):
-        dados = api("GET", f"/api/relatorio/{tipo}", params=_filtros(FILTROS_AJUDAS if tipo == "ajudas" else FILTROS_PESSOAS)).json()
-    return render_template("relatorios.html", tipo=tipo, opcoes=opcoes, dados=dados, f=request.args)
+    if tipo and request.args.get("ver"):
+        params = _filtros_dinamicos()
+        dados = api("GET", f"/api/relatorio/gerar/{tipo}", params=params).json()
+    elif tipo:
+        # Mostra direto ao clicar no card se não tiver filtros obrigatórios
+        params = _filtros_dinamicos()
+        dados = api("GET", f"/api/relatorio/gerar/{tipo}", params=params).json()
+    meta_atual = next((c for c in catalogo if c["slug"] == tipo), None) if tipo else None
+    return render_template(
+        "relatorios.html",
+        grupos=_agrupar_catalogo(catalogo),
+        meta=meta_atual,
+        tipo=tipo,
+        opcoes=opcoes,
+        dados=dados,
+        f=request.args,
+        mes_atual=str(date.today().month),
+    )
 
 
 def _descricao_filtros(f):
     partes = []
     if f.get("inicio") or f.get("fim"):
         partes.append(f"Período: {fmt_data(f.get('inicio')) or 'início'} a {fmt_data(f.get('fim')) or 'hoje'}")
-    for k, rot in (("bairro", "Bairro"), ("tipo", "Tipo"), ("zona", "Zona"), ("secao", "Seção")):
+    for k, rot in (
+        ("bairro", "Bairro"), ("tipo_ajuda", "Tipo"), ("zona", "Zona"),
+        ("secao", "Seção"), ("status_pedido", "Status"), ("categoria_pedido", "Categoria"),
+        ("mes", "Mês"),
+    ):
         if f.get(k):
             partes.append(f"{rot}: {f[k]}")
     return " · ".join(partes) or "Sem filtros (tudo)"
 
 
-def _colunas(tipo):
-    if tipo == "ajudas":
-        return [("Data", "data", 11), ("Nome", "nome", 30), ("CPF", "cpf", 15), ("Título", "titulo", 15),
-                ("Zona", "zona", 7), ("Seção", "secao", 7), ("Bairro", "bairro", 18), ("Telefone", "telefone", 16),
-                ("Tipo", "tipo", 18), ("Descrição", "descricao", 40), ("Valor (R$)", "valor", 13),
-                ("Registrado por", "registrado_por", 18)]
-    return [("Nome", "nome", 30), ("CPF", "cpf", 15), ("Título", "titulo", 15), ("Zona", "zona", 7),
-            ("Seção", "secao", 7), ("Nascimento", "nascimento", 12), ("Telefone", "telefone", 16),
-            ("Endereço", "endereco", 28), ("Bairro", "bairro", 18), ("Ajudas", "ajudas", 8),
-            ("Total (R$)", "valor", 13), ("Última ajuda", "ultima_ajuda", 12)]
-
-
-def _fmt(chave, v, para_pdf=False):
-    if v is None:
+def _fmt_din(tipo_col, v, para_pdf=False):
+    if v is None or v == "":
         return ""
-    if chave in ("data", "nascimento", "ultima_ajuda"):
+    if tipo_col == "data":
         return fmt_data(v)
-    if chave == "cpf":
+    if tipo_col == "cpf":
         return fmt_cpf(v)
-    if chave == "titulo":
+    if tipo_col == "titulo":
         return fmt_titulo(v)
-    if chave == "telefone":
+    if tipo_col == "tel":
         return fmt_telefone(v)
-    if chave == "valor" and para_pdf:
+    if tipo_col == "moeda" and para_pdf:
         return fmt_reais(v)
+    if tipo_col == "pct":
+        return f"{v:.1f}%" if para_pdf else (float(v) / 100.0)
     return v
 
 
 @app.get("/relatorios/<tipo>.<formato>")
 @admin_obrigatorio
 def exportar(tipo, formato):
-    if tipo not in ("ajudas", "pessoas") or formato not in ("xlsx", "pdf"):
+    if formato not in ("xlsx", "pdf"):
         return redirect(url_for("relatorios"))
-    filtros = _filtros(FILTROS_AJUDAS if tipo == "ajudas" else FILTROS_PESSOAS)
-    dados = api("GET", f"/api/relatorio/{tipo}", params=filtros).json()
-    titulo = "Relatório de ajudas" if tipo == "ajudas" else "Relatório de pessoas"
+    filtros = _filtros_dinamicos()
+    try:
+        dados = api("GET", f"/api/relatorio/gerar/{tipo}", params=filtros).json()
+    except ErroAPI as e:
+        flash(e.detalhe, "erro")
+        return redirect(url_for("relatorios"))
+    titulo = dados["meta"]["titulo"]
     nome_arq = f"{tipo}-{date.today().isoformat()}.{formato}"
-    cols = _colunas(tipo)
     if formato == "xlsx":
-        conteudo = _excel(titulo, filtros, cols, dados)
+        conteudo = _excel_din(titulo, filtros, dados)
         mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     else:
-        conteudo = _pdf(titulo, filtros, cols, dados, tipo)
+        conteudo = _pdf_din(titulo, filtros, dados)
         mime = "application/pdf"
     return Response(conteudo, mimetype=mime, headers={"Content-Disposition": f'attachment; filename="{nome_arq}"'})
 
 
-def _excel(titulo, filtros, cols, dados):
+def _excel_din(titulo, filtros, dados):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
 
+    cols = dados["colunas"]
     wb = Workbook()
     ws = wb.active
     ws.title = "Relatório"
@@ -321,84 +354,102 @@ def _excel(titulo, filtros, cols, dados):
     ws["A3"] = f"Gerado em {date.today().strftime('%d/%m/%Y')} por {session['usuario']['nome']}"
     linha = 5
     cab = PatternFill("solid", fgColor="FF385C")
-    for i, (rot, _, larg) in enumerate(cols, 1):
-        c = ws.cell(row=linha, column=i, value=rot)
+    for i, col in enumerate(cols, 1):
+        c = ws.cell(row=linha, column=i, value=col["rotulo"])
         c.font = Font(bold=True, color="FFFFFF")
         c.fill = cab
         c.alignment = Alignment(vertical="center")
-        ws.column_dimensions[get_column_letter(i)].width = larg
+        ws.column_dimensions[get_column_letter(i)].width = col.get("larg", 18)
     for item in dados["linhas"]:
         linha += 1
-        for i, (_, chave, _) in enumerate(cols, 1):
-            c = ws.cell(row=linha, column=i, value=_fmt(chave, item.get(chave)))
-            if chave == "valor":
+        for i, col in enumerate(cols, 1):
+            val = _fmt_din(col["tipo"], item.get(col["chave"]))
+            c = ws.cell(row=linha, column=i, value=val)
+            if col["tipo"] == "moeda" and isinstance(val, (int, float)):
                 c.number_format = '"R$" #,##0.00'
-    linha += 2
-    ws.cell(row=linha, column=1, value="Total").font = Font(bold=True)
-    col_valor = [i for i, (_, k, _) in enumerate(cols, 1) if k == "valor"][0]
-    c = ws.cell(row=linha, column=col_valor, value=dados["total_valor"])
-    c.font = Font(bold=True)
-    c.number_format = '"R$" #,##0.00'
+            elif col["tipo"] == "pct" and isinstance(val, (int, float)):
+                c.number_format = "0.0%"
+    totais = dados.get("totais") or {}
+    if totais:
+        linha += 2
+        ws.cell(row=linha, column=1, value="Total").font = Font(bold=True)
+        for i, col in enumerate(cols, 1):
+            if col["chave"] in totais:
+                c = ws.cell(row=linha, column=i, value=totais[col["chave"]])
+                c.font = Font(bold=True)
+                if col["tipo"] == "moeda":
+                    c.number_format = '"R$" #,##0.00'
     ws.freeze_panes = "A6"
-    ws.auto_filter.ref = f"A5:{get_column_letter(len(cols))}{max(5, linha - 2)}"
+    ws.auto_filter.ref = f"A5:{get_column_letter(len(cols))}{max(5, 5 + len(dados['linhas']))}"
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
 
 
-def _pdf(titulo, filtros, cols, dados, tipo):
+def _pdf_din(titulo, filtros, dados):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-    # No PDF, menos colunas para caber na página
-    if tipo == "ajudas":
-        chaves = ["data", "nome", "cpf", "bairro", "secao", "tipo", "descricao", "valor"]
-        larguras = [20, 52, 30, 34, 16, 32, 70, 26]
-    else:
-        chaves = ["nome", "cpf", "titulo", "secao", "telefone", "bairro", "ajudas", "valor", "ultima_ajuda"]
-        larguras = [58, 30, 30, 16, 30, 36, 16, 28, 22]
-    rotulos = {k: r for r, k, _ in cols}
-    rotulos["secao"] = "Zona/Seção"
+    cols = dados["colunas"]
+    larg_util = 273.0  # A4 paisagem (297 - 24mm margens)
+    soma_larg = sum(c.get("larg", 16) for c in cols) or 1
+    col_widths = [(c.get("larg", 16) / soma_larg) * larg_util * mm for c in cols]
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=12 * mm, rightMargin=12 * mm,
                             topMargin=12 * mm, bottomMargin=12 * mm, title=titulo)
     est = getSampleStyleSheet()
-    pequeno = ParagraphStyle("p", parent=est["Normal"], fontSize=7.5, leading=9)
+    pequeno = ParagraphStyle("p", parent=est["Normal"], fontSize=7.2, leading=9)
     cab = ParagraphStyle("c", parent=pequeno, textColor=colors.white, fontName="Helvetica-Bold")
-    corpo = [Paragraph(titulo, est["Title"]),
-             Paragraph(_descricao_filtros(filtros), est["Normal"]),
-             Paragraph(f"Gerado em {date.today().strftime('%d/%m/%Y')} por {session['usuario']['nome']}", est["Normal"]),
-             Spacer(1, 6)]
-    linhas = [[Paragraph(rotulos[k], cab) for k in chaves]]
+    corpo = [
+        Paragraph(titulo, est["Title"]),
+        Paragraph(dados["meta"]["descricao"], est["Normal"]),
+        Paragraph(f"Filtros: {_descricao_filtros(filtros)} · Gerado em {date.today().strftime('%d/%m/%Y')} por {session['usuario']['nome']}", est["Normal"]),
+        Spacer(1, 6),
+    ]
+    linhas_pdf = [[Paragraph(c["rotulo"], cab) for c in cols]]
     for item in dados["linhas"]:
         celulas = []
-        for k in chaves:
-            if k == "secao":
-                v = "/".join(x for x in (item.get("zona"), item.get("secao")) if x)
+        for c in cols:
+            v = _fmt_din(c["tipo"], item.get(c["chave"]), para_pdf=True)
+            txt = str(v).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            celulas.append(Paragraph(txt, pequeno))
+        linhas_pdf.append(celulas)
+
+    totais = dados.get("totais") or {}
+    if totais:
+        linha_tot = []
+        for i, c in enumerate(cols):
+            if c["chave"] in totais:
+                v = fmt_reais(totais[c["chave"]]) if c["tipo"] == "moeda" else totais[c["chave"]]
+                linha_tot.append(Paragraph(f"<b>{v}</b>", pequeno))
+            elif i == 0:
+                linha_tot.append(Paragraph("<b>Total</b>", pequeno))
             else:
-                v = _fmt(k, item.get(k), para_pdf=True)
-            celulas.append(Paragraph(str(v).replace("&", "&amp;").replace("<", "&lt;"), pequeno))
-        linhas.append(celulas)
-    total = [Paragraph("<b>Total</b>", pequeno)] + [""] * (len(chaves) - 2) + [Paragraph(f"<b>{fmt_reais(dados['total_valor'])}</b>", pequeno)]
-    if tipo == "pessoas":
-        total = [Paragraph("<b>Total</b>", pequeno)] + [""] * (len(chaves) - 3) + [Paragraph(f"<b>{fmt_reais(dados['total_valor'])}</b>", pequeno), ""]
-    linhas.append(total)
-    t = Table(linhas, colWidths=[w * mm for w in larguras], repeatRows=1)
-    t.setStyle(TableStyle([
+                linha_tot.append("")
+        linhas_pdf.append(linha_tot)
+
+    t = Table(linhas_pdf, colWidths=col_widths, repeatRows=1)
+    estilo = [
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#FF385C")),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, colors.HexColor("#F7F7F7")]),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1 if not totais else -2), [colors.white, colors.HexColor("#F7F7F7")]),
         ("LINEBELOW", (0, 0), (-1, -1), 0.25, colors.HexColor("#DDDDDD")),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LINEABOVE", (0, -1), (-1, -1), 1, colors.HexColor("#222222")),
-    ]))
+    ]
+    if totais:
+        estilo.append(("LINEABOVE", (0, -1), (-1, -1), 1, colors.HexColor("#222222")))
+    t.setStyle(TableStyle(estilo))
     corpo.append(t)
-    resumo = (f"{dados.get('total_ajudas', 0)} ajuda(s) para {dados.get('pessoas', 0)} pessoa(s)" if tipo == "ajudas"
-              else f"{dados.get('total_pessoas', 0)} pessoa(s)")
-    corpo += [Spacer(1, 6), Paragraph(f"{resumo} · Total: {fmt_reais(dados['total_valor'])}", est["Normal"])]
+
+    resumo_txt = " · ".join(
+        f"{x['rotulo']}: {fmt_reais(x['valor']) if x.get('tipo') == 'moeda' else x['valor']}"
+        for x in dados.get("resumo", [])
+    )
+    if resumo_txt:
+        corpo += [Spacer(1, 6), Paragraph(resumo_txt, est["Normal"])]
 
     def rodape(canvas, doc_):
         canvas.setFont("Helvetica", 7)

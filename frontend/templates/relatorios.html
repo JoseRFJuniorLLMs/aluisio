@@ -1,51 +1,164 @@
 {% extends "base.html" %}
-{% block titulo %}Relatórios{% endblock %}
+{% block titulo %}{{ meta.titulo ~ ' — Relatórios' if meta else 'Central de Relatórios' }}{% endblock %}
 {% block corpo %}
-<div class="cabecalho-secao"><h1>Relatórios</h1></div>
-<nav class="abas">
-  <a class="aba {{ 'ativo' if tipo == 'ajudas' }}" href="{{ url_for('relatorios', tipo='ajudas') }}"><i data-lucide="hand-coins" class="icone icone-p"></i>Ajudas</a>
-  <a class="aba {{ 'ativo' if tipo == 'pessoas' }}" href="{{ url_for('relatorios', tipo='pessoas') }}"><i data-lucide="users" class="icone icone-p"></i>Pessoas</a>
-</nav>
-<section class="cartao">
+<div class="cabecalho-secao">
+  <div>
+    <h1>{{ meta.titulo if meta else 'Central de Relatórios' }}</h1>
+    <p class="mudo" style="margin:-.8rem 0 0">
+      {{ meta.descricao if meta else '21 relatórios completos com filtros, visão na tela, Excel e PDF — usando exclusivamente os dados deste gabinete.' }}
+    </p>
+  </div>
+  {% if meta %}
+  <a class="btn btn-sm btn-claro nao-imprimir" href="{{ url_for('relatorios') }}"><i data-lucide="layout-grid" class="icone icone-p"></i>Todos os relatórios</a>
+  {% endif %}
+</div>
+
+{% if meta %}
+{# ------------------------------------------------------------ RELATÓRIO ABERTO #}
+<section class="cartao nao-imprimir">
   <form method="get" id="form-rel">
     <input type="hidden" name="tipo" value="{{ tipo }}">
+    {% if meta.filtros %}
     <div class="filtros-rel">
-      {% if tipo == 'ajudas' %}
+      {% if 'inicio' in meta.filtros %}
       <label>De<input type="date" name="inicio" value="{{ f.inicio or '' }}"></label>
-      <label>Até<input type="date" name="fim" value="{{ f.fim or '' }}"></label>
-      <label>Tipo<select name="tipo_ajuda"><option value="">Todos</option>{% for t in opcoes.tipos %}<option {{ 'selected' if f.get('tipo_ajuda') == t }}>{{ t }}</option>{% endfor %}</select></label>
       {% endif %}
-      <label>Bairro<select name="bairro"><option value="">Todos</option>{% for b in opcoes.bairros %}<option {{ 'selected' if f.bairro == b }}>{{ b }}</option>{% endfor %}</select></label>
-      <label>Zona<select name="zona"><option value="">Todas</option>{% for z in opcoes.zonas %}<option {{ 'selected' if f.zona == z }}>{{ z }}</option>{% endfor %}</select></label>
-      <label>Seção<select name="secao"><option value="">Todas</option>{% for s in opcoes.secoes %}<option {{ 'selected' if f.secao == s }}>{{ s }}</option>{% endfor %}</select></label>
+      {% if 'fim' in meta.filtros %}
+      <label>Até<input type="date" name="fim" value="{{ f.fim or '' }}"></label>
+      {% endif %}
+      {% if 'mes' in meta.filtros %}
+      <label>Mês
+        <select name="mes">
+          {% for m in opcoes.meses %}<option value="{{ m.valor }}"{{ ' selected' if (f.mes or mes_atual) == m.valor }}>{{ m.nome }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      {% if 'tipo_ajuda' in meta.filtros %}
+      <label>Tipo de ajuda
+        <select name="tipo_ajuda"><option value="">Todos</option>{% for t in opcoes.tipos %}<option{{ ' selected' if f.get('tipo_ajuda') == t }}>{{ t }}</option>{% endfor %}</select>
+      </label>
+      {% endif %}
+      {% if 'bairro' in meta.filtros %}
+      <label>Bairro
+        <select name="bairro"><option value="">Todos</option>{% for b in opcoes.bairros %}<option{{ ' selected' if f.bairro == b }}>{{ b }}</option>{% endfor %}</select>
+      </label>
+      {% endif %}
+      {% if 'zona' in meta.filtros %}
+      <label>Zona
+        <select name="zona"><option value="">Todas</option>{% for z in opcoes.zonas %}<option{{ ' selected' if f.zona == z }}>{{ z }}</option>{% endfor %}</select>
+      </label>
+      {% endif %}
+      {% if 'secao' in meta.filtros %}
+      <label>Seção
+        <select name="secao"><option value="">Todas</option>{% for s in opcoes.secoes %}<option{{ ' selected' if f.secao == s }}>{{ s }}</option>{% endfor %}</select>
+      </label>
+      {% endif %}
+      {% if 'status_pedido' in meta.filtros %}
+      <label>Status do pedido
+        <select name="status_pedido"><option value="">Todos</option>{% for s in opcoes.status_pedido %}<option value="{{ s.valor }}"{{ ' selected' if f.status_pedido == s.valor }}>{{ s.nome }}</option>{% endfor %}</select>
+      </label>
+      {% endif %}
+      {% if 'categoria_pedido' in meta.filtros %}
+      <label>Categoria do pedido
+        <select name="categoria_pedido"><option value="">Todas</option>{% for c in opcoes.categorias %}<option{{ ' selected' if f.categoria_pedido == c }}>{{ c }}</option>{% endfor %}</select>
+      </label>
+      {% endif %}
     </div>
-    <div class="acoes-rel">
-      <button class="btn" name="ver" value="1"><i data-lucide="eye" class="icone icone-p"></i>Ver na tela</button>
+    {% endif %}
+    <div class="acoes-rel"{% if not meta.filtros %} style="margin-top:0"{% endif %}>
+      {% if meta.filtros %}
+      <button class="btn" name="ver" value="1"><i data-lucide="filter" class="icone icone-p"></i>Aplicar filtros</button>
+      <a class="btn btn-claro" href="{{ url_for('relatorios', tipo=tipo) }}">Limpar</a>
+      {% endif %}
       <button class="btn btn-claro" formaction="{{ url_for('exportar', tipo=tipo, formato='xlsx') }}"><i data-lucide="file-spreadsheet" class="icone icone-p"></i>Baixar Excel</button>
       <button class="btn btn-claro" formaction="{{ url_for('exportar', tipo=tipo, formato='pdf') }}"><i data-lucide="file-text" class="icone icone-p"></i>Baixar PDF</button>
+      <button type="button" class="btn btn-claro" onclick="window.print()"><i data-lucide="printer" class="icone icone-p"></i>Imprimir</button>
     </div>
   </form>
 </section>
 
 {% if dados %}
-<p><strong>{{ dados.linhas|length }}</strong> linha(s){% if tipo == 'ajudas' %} · {{ dados.pessoas }} pessoa(s){% endif %} · total <strong>{{ dados.total_valor|reais }}</strong></p>
-{% if dados.linhas %}
-<div class="tabela-wrap-rel">
-<table class="tabela-simples">
-  {% if tipo == 'ajudas' %}
-  <thead><tr><th>Data</th><th>Nome</th><th>CPF</th><th>Zona/Seção</th><th>Bairro</th><th>Tipo</th><th>Descrição</th><th>Valor</th><th>Registrado por</th></tr></thead>
-  <tbody>{% for l in dados.linhas %}<tr>
-    <td>{{ l.data|data }}</td><td><a class="link" href="{{ url_for('detalhe', pessoa_id=l.pessoa_id) }}">{{ l.nome }}</a></td><td>{{ l.cpf|cpf }}</td>
-    <td>{{ [l.zona, l.secao]|select|join('/') }}</td><td>{{ l.bairro or '' }}</td><td>{{ l.tipo or '' }}</td><td class="quebra">{{ l.descricao }}</td>
-    <td>{{ l.valor|reais }}</td><td class="mudo">{{ l.registrado_por or '' }}</td></tr>{% endfor %}</tbody>
-  {% else %}
-  <thead><tr><th>Nome</th><th>CPF</th><th>Título</th><th>Zona/Seção</th><th>Nascimento</th><th>Telefone</th><th>Bairro</th><th>Ajudas</th><th>Total</th><th>Última ajuda</th></tr></thead>
-  <tbody>{% for l in dados.linhas %}<tr>
-    <td>{{ l.nome }}</td><td>{{ l.cpf|cpf }}</td><td>{{ l.titulo|titulo }}</td><td>{{ [l.zona, l.secao]|select|join('/') }}</td>
-    <td>{{ l.nascimento|data }}</td><td>{{ l.telefone|telefone }}</td><td>{{ l.bairro or '' }}</td><td>{{ l.ajudas }}</td><td>{{ l.valor|reais }}</td><td>{{ l.ultima_ajuda|data }}</td></tr>{% endfor %}</tbody>
+  {% if dados.resumo %}
+  <div class="kpis">
+    {% for r in dados.resumo %}
+    <div class="kpi">
+      <span>{{ r.rotulo }}</span>
+      <strong>{{ r.valor|reais if r.get('tipo') == 'moeda' else r.valor }}</strong>
+    </div>
+    {% endfor %}
+  </div>
   {% endif %}
-</table>
-</div>
-{% else %}<div class="vazio-grande"><i data-lucide="file-search" class="icone"></i><p>Nada encontrado com esses filtros.</p></div>{% endif %}
+
+  {% if dados.linhas %}
+  <div class="tabela-wrap-rel">
+    <table class="tabela-simples">
+      <thead>
+        <tr>{% for c in dados.colunas %}<th>{{ c.rotulo }}</th>{% endfor %}</tr>
+      </thead>
+      <tbody>
+        {% for l in dados.linhas %}
+        <tr>
+          {% for c in dados.colunas %}
+          {% set v = l.get(c.chave) %}
+          <td{% if c.chave in ('descricao', 'resolucao', 'faltando') %} class="quebra"{% endif %}>
+            {% if c.tipo == 'link' and l.get('pessoa_id') %}
+              <a class="link" href="{{ url_for('detalhe', pessoa_id=l.pessoa_id) }}">{{ v }}</a>
+            {% elif c.tipo == 'data' %}{{ v|data }}
+            {% elif c.tipo == 'cpf' %}{{ v|cpf }}
+            {% elif c.tipo == 'titulo' %}{{ v|titulo if v else '—' }}
+            {% elif c.tipo == 'tel' %}{{ v|telefone if v else '—' }}
+            {% elif c.tipo == 'moeda' %}{{ v|reais }}
+            {% elif c.tipo == 'pct' %}
+              {% set pct_val = (v or 0)|float %}
+              <div style="min-width:80px">
+                <strong>{{ '%.1f'|format(pct_val) }}%</strong>
+                <div class="barra-mini"><span style="width:{{ [100, pct_val]|min }}%"></span></div>
+              </div>
+            {% else %}{{ v if v is not none and v != '' else '—' }}
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+      {% if dados.totais %}
+      <tfoot>
+        <tr class="rel-totais">
+          {% for c in dados.colunas %}
+          <td>
+            {% if c.chave in dados.totais %}
+              <strong>{{ dados.totais[c.chave]|reais if c.tipo == 'moeda' else dados.totais[c.chave] }}</strong>
+            {% elif loop.first %}<strong>Total</strong>{% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+  {% else %}
+  <div class="vazio-grande"><i data-lucide="file-search" class="icone"></i><p>Nenhum registro encontrado com esses filtros.</p></div>
+  {% endif %}
 {% endif %}
+
+<hr style="border:0;border-top:1px solid var(--linha);margin:2rem 0 1.4rem" class="nao-imprimir">
+{% endif %}
+
+{# ------------------------------------------------------------ CATÁLOGO / HUB #}
+<div class="nao-imprimir">
+  {% for cat, itens in grupos %}
+  <h2 class="rel-cat-titulo">{{ cat }}</h2>
+  <div class="rel-hub">
+    {% for it in itens %}
+    <a class="rel-card{{ ' ativo' if tipo == it.slug }}" href="{{ url_for('relatorios', tipo=it.slug, ver='1') }}">
+      <span class="rel-icone"><i data-lucide="{{ it.icone }}" class="icone"></i></span>
+      <div>
+        <strong>{{ it.titulo }}</strong>
+        <small>{{ it.descricao }}</small>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
 {% endblock %}
