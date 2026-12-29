@@ -28,6 +28,7 @@
         <div class="menu-caixa">
           <div class="menu-quem"><strong>{{ usuario.nome }}</strong><span>{{ 'Administrador' if eh_admin else 'Assessor' }}</span></div>
           <a href="{{ url_for('zonas') }}"><i data-lucide="vote" class="icone"></i>Zonas eleitorais</a>
+          <a href="{{ url_for('bairros') }}"><i data-lucide="building-2" class="icone"></i>Bairros</a>
           <a href="{{ url_for('liderancas') }}"><i data-lucide="award" class="icone"></i>Lideranças</a>
           {% if eh_admin %}
           <a href="{{ url_for('relatorios') }}"><i data-lucide="file-spreadsheet" class="icone"></i>Relatórios PDF e Excel</a>

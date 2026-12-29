@@ -132,3 +132,15 @@ class ZonaEleitoral(Base):
     atualizado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class Bairro(Base):
+    """Cadastro de bairros/comunidades do município para padronizar fichas e relatórios."""
+    __tablename__ = "bairros"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    tipo: Mapped[str] = mapped_column(String(20), default="urbano")  # urbano | rural
+    cidade: Mapped[str | None] = mapped_column(String(100))
+    uf: Mapped[str | None] = mapped_column(String(2))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -41,7 +41,12 @@
       <label class="col-2">Rua<input name="logradouro" id="logradouro" value="{{ pessoa.logradouro or '' }}"></label>
       <label>Número<input name="numero" id="numero" value="{{ pessoa.numero or '' }}"></label>
       <label>Complemento<input name="complemento" value="{{ pessoa.complemento or '' }}"></label>
-      <label>Bairro<input name="bairro" id="bairro" value="{{ pessoa.bairro or '' }}"></label>
+      <label>Bairro<input name="bairro" id="bairro" value="{{ pessoa.bairro or '' }}" list="lista-bairros" placeholder="Escolha ou digite"></label>
+      {% if bairros_lista %}
+      <datalist id="lista-bairros">
+        {% for b in bairros_lista %}<option value="{{ b.nome }}">{{ 'Rural' if b.tipo == 'rural' else 'Urbano' }}</option>{% endfor %}
+      </datalist>
+      {% endif %}
       <label>Cidade<input name="cidade" id="cidade" value="{{ pessoa.cidade or '' }}"></label>
       <label>UF<input name="uf" id="uf" value="{{ pessoa.uf or '' }}" maxlength="2"></label>
     </div>

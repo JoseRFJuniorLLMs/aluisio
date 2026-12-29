@@ -205,8 +205,11 @@ PRIORIDADE_NOMES = {"alta": "Alta", "normal": "Normal", "baixa": "Baixa"}
 def _opcoes(db: Session) -> dict:
     def distintos(col):
         return [v for (v,) in db.execute(select(col).where(col.is_not(None)).distinct().order_by(col)).all() if v]
+    bairros_cad = distintos(models.Bairro.nome)
+    bairros_uso = distintos(models.Pessoa.bairro)
+    bairros_todos = sorted(set(bairros_cad) | set(bairros_uso), key=lambda x: x.lower())
     return {
-        "bairros": distintos(models.Pessoa.bairro),
+        "bairros": bairros_todos,
         "tipos": distintos(models.Ajuda.tipo),
         "zonas": sorted(distintos(models.Pessoa.zona_eleitoral), key=_ordem_zona),
         "secoes": sorted(distintos(models.Pessoa.secao_eleitoral), key=_ordem_zona),

@@ -335,6 +335,13 @@ def _zonas_opcoes():
         return []
 
 
+def _bairros_opcoes():
+    try:
+        return api("GET", "/api/bairros").json().get("bairros", [])
+    except ErroAPI:
+        return []
+
+
 @app.get("/verificar-titulo")
 @login_obrigatorio
 def verificar_titulo():
@@ -365,7 +372,7 @@ def nova_pessoa():
             return redirect(url_for("detalhe", pessoa_id=criada["id"]))
         except ErroAPI as e:
             flash(e.detalhe, "erro")
-    return render_template("form.html", pessoa=pessoa, novo=True, zonas_lista=_zonas_opcoes())
+    return render_template("form.html", pessoa=pessoa, novo=True, zonas_lista=_zonas_opcoes(), bairros_lista=_bairros_opcoes())
 
 
 @app.get("/pessoas/<int:pessoa_id>")
@@ -408,7 +415,7 @@ def editar_pessoa(pessoa_id):
         except ErroAPI as e:
             flash(e.detalhe, "erro")
             pessoa |= dados
-    return render_template("form.html", pessoa=pessoa, novo=False, zonas_lista=_zonas_opcoes())
+    return render_template("form.html", pessoa=pessoa, novo=False, zonas_lista=_zonas_opcoes(), bairros_lista=_bairros_opcoes())
 
 
 @app.post("/pessoas/<int:pessoa_id>/excluir")

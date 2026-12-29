@@ -217,6 +217,58 @@ def excluir_zona(zona_id):
     return redirect(url_for("zonas"))
 
 
+# ---------------------------------------------------------------- bairros
+@app.get("/bairros")
+@login_obrigatorio
+def bairros():
+    from app import CIDADE_PADRAO, UF_PADRAO
+    dados = api("GET", "/api/bairros").json()
+    return render_template("bairros.html", d=dados, cidade_padrao=CIDADE_PADRAO, uf_padrao=UF_PADRAO)
+
+
+@app.post("/bairros")
+@login_obrigatorio
+def criar_bairro():
+    try:
+        api("POST", "/api/bairros", json={
+            "nome": (request.form.get("nome") or "").strip(),
+            "tipo": request.form.get("tipo") or "urbano",
+            "cidade": (request.form.get("cidade") or "").strip() or None,
+            "uf": (request.form.get("uf") or "").strip() or None,
+        })
+        flash("Bairro cadastrado.", "ok")
+    except ErroAPI as e:
+        flash(e.detalhe, "erro")
+    return redirect(url_for("bairros"))
+
+
+@app.post("/bairros/<int:bairro_id>/editar")
+@login_obrigatorio
+def editar_bairro(bairro_id):
+    try:
+        api("PUT", f"/api/bairros/{bairro_id}", json={
+            "nome": (request.form.get("nome") or "").strip(),
+            "tipo": request.form.get("tipo") or "urbano",
+            "cidade": (request.form.get("cidade") or "").strip() or None,
+            "uf": (request.form.get("uf") or "").strip() or None,
+        })
+        flash("Bairro atualizado.", "ok")
+    except ErroAPI as e:
+        flash(e.detalhe, "erro")
+    return redirect(url_for("bairros"))
+
+
+@app.post("/bairros/<int:bairro_id>/excluir")
+@admin_obrigatorio
+def excluir_bairro(bairro_id):
+    try:
+        api("DELETE", f"/api/bairros/{bairro_id}")
+        flash("Bairro removido da lista (as pessoas continuam salvas).", "ok")
+    except ErroAPI as e:
+        flash(e.detalhe, "erro")
+    return redirect(url_for("bairros"))
+
+
 # ---------------------------------------------------------------- painel
 @app.get("/painel")
 @admin_obrigatorio

@@ -497,8 +497,9 @@ def cruzamentos(
     secoes = _secoes_cruzadas(pessoas, pessoa_para_nucleo, tot_ajudas)
 
     # Opções de filtro (antes de filtrar)
+    bairros_cad = [b for (b,) in db.execute(select(models.Bairro.nome)).all() if b]
     opcoes = {
-        "bairros": sorted({p.bairro for p in pessoas if p.bairro}),
+        "bairros": sorted(set(bairros_cad) | {p.bairro for p in pessoas if p.bairro}),
         "zonas": sorted({p.zona_eleitoral for p in pessoas if p.zona_eleitoral}),
         "secoes": sorted({p.secao_eleitoral for p in pessoas if p.secao_eleitoral}),
     }

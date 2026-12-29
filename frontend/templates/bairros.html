@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block titulo %}Bairros{% endblock %}
+{% block corpo %}
+<div class="cabecalho-secao">
+  <div>
+    <h1>Bairros e comunidades</h1>
+    <p class="mudo" style="margin:-.8rem 0 0">Lista já preenchida com os bairros oficiais de {{ cidade_padrao }}/{{ uf_padrao }}. Adicione comunidades, loteamentos ou novos bairros conforme necessário.</p>
+  </div>
+</div>
+
+<section class="cartao">
+  <h2 style="margin-bottom:.9rem"><i data-lucide="plus-circle" class="icone" style="color:var(--coral);vertical-align:-3px"></i> Adicionar bairro / comunidade</h2>
+  <form method="post" action="{{ url_for('criar_bairro') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grade">
+      <label class="col-2">Nome do bairro / comunidade *<input name="nome" required maxlength="120" placeholder="Ex.: Santa Maria, Comunidade ..."></label>
+      <label>Tipo
+        <select name="tipo">
+          <option value="urbano">Urbano</option>
+          <option value="rural">Rural / Comunidade</option>
+        </select>
+      </label>
+      <label>Cidade<input name="cidade" value="{{ cidade_padrao }}" maxlength="100"></label>
+      <label>UF<input name="uf" value="{{ uf_padrao }}" maxlength="2"></label>
+    </div>
+    <button class="btn" style="margin-top:1rem"><i data-lucide="check" class="icone icone-p"></i>Adicionar</button>
+  </form>
+</section>
+
+{% if d.bairros %}
+<div class="tabela-wrap-rel">
+  <table class="tabela-simples">
+    <thead><tr><th>Bairro / Comunidade</th><th>Tipo</th><th>Cidade/UF</th><th>Pessoas</th><th>Eleitores</th><th>Ajudas</th><th>Total</th><th></th></tr></thead>
+    <tbody>
+      {% for b in d.bairros %}
+      <tr>
+        <td><strong>{{ b.nome }}</strong></td>
+        <td><span class="chip-motivo">{{ 'Rural' if b.tipo == 'rural' else 'Urbano' }}</span></td>
+        <td class="mudo">{{ b.cidade or '' }}{% if b.uf %}/{{ b.uf }}{% endif %}</td>
+        <td>{{ b.pessoas }}</td>
+        <td><strong>{{ b.eleitores }}</strong></td>
+        <td>{{ b.ajudas }}</td>
+        <td>{{ b.valor_total|reais }}</td>
+        <td style="text-align:right">
+          {% if eh_admin %}
+          <form method="post" action="{{ url_for('excluir_bairro', bairro_id=b.id) }}" class="inline" onsubmit="return confirm('Remover {{ b.nome }} da lista de bairros?')">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="link perigo">Remover</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="vazio-grande"><i data-lucide="building-2" class="icone"></i><p>Nenhum bairro cadastrado.</p></div>
+{% endif %}
+{% endblock %}

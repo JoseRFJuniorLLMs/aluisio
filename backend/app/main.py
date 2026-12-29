@@ -51,9 +51,10 @@ def preparar_banco():
             time.sleep(1 + tentativa)
 
 
-from . import rotas_admin, rotas_cruzamentos, rotas_pedidos, rotas_relatorios, rotas_relatorios_extra, rotas_vinculos, rotas_zonas  # noqa: E402
+from . import rotas_admin, rotas_bairros, rotas_cruzamentos, rotas_pedidos, rotas_relatorios, rotas_relatorios_extra, rotas_vinculos, rotas_zonas  # noqa: E402
 
 app.include_router(rotas_admin.r)
+app.include_router(rotas_bairros.r)
 app.include_router(rotas_cruzamentos.r)
 app.include_router(rotas_pedidos.r)
 app.include_router(rotas_relatorios.r)
