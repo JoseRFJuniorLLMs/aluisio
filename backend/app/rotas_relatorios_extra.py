@@ -202,18 +202,29 @@ STATUS_NOMES = {"pendente": "Pendente", "andamento": "Em andamento", "resolvido"
 PRIORIDADE_NOMES = {"alta": "Alta", "normal": "Normal", "baixa": "Baixa"}
 
 
+TIPOS_AJUDA_PADRAO = [
+    "Cesta básica", "Remédio", "Consulta / exame", "Transporte", "Material de construção",
+    "Auxílio financeiro", "Documentação", "Encaminhamento", "Outro",
+]
+CATEGORIAS_PEDIDO_PADRAO = [
+    "Saúde", "Remédio", "Exame / consulta", "Emprego", "Documentação", "Moradia / reforma",
+    "Transporte", "Alimentação", "Educação", "Infraestrutura do bairro", "Auxílio financeiro", "Outro",
+]
+
+
 def _opcoes(db: Session) -> dict:
     def distintos(col):
         return [v for (v,) in db.execute(select(col).where(col.is_not(None)).distinct().order_by(col)).all() if v]
-    bairros_cad = distintos(models.Bairro.nome)
-    bairros_uso = distintos(models.Pessoa.bairro)
-    bairros_todos = sorted(set(bairros_cad) | set(bairros_uso), key=lambda x: x.lower())
+    bairros_todos = sorted(set(distintos(models.Bairro.nome)) | set(distintos(models.Pessoa.bairro)), key=lambda x: x.lower())
+    tipos_todos = sorted(set(TIPOS_AJUDA_PADRAO) | set(distintos(models.Ajuda.tipo)), key=lambda x: x.lower())
+    zonas_todas = sorted(set(distintos(models.ZonaEleitoral.numero)) | set(distintos(models.Pessoa.zona_eleitoral)), key=_ordem_zona)
+    categorias_todas = sorted(set(CATEGORIAS_PEDIDO_PADRAO) | set(distintos(models.Pedido.categoria)), key=lambda x: x.lower())
     return {
         "bairros": bairros_todos,
-        "tipos": distintos(models.Ajuda.tipo),
-        "zonas": sorted(distintos(models.Pessoa.zona_eleitoral), key=_ordem_zona),
+        "tipos": tipos_todos,
+        "zonas": zonas_todas,
         "secoes": sorted(distintos(models.Pessoa.secao_eleitoral), key=_ordem_zona),
-        "categorias": distintos(models.Pedido.categoria),
+        "categorias": categorias_todas,
         "status_pedido": [{"valor": k, "nome": v} for k, v in STATUS_NOMES.items()],
         "meses": [
             {"valor": str(i), "nome": nome}
