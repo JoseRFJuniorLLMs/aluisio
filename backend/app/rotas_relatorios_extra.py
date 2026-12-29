@@ -481,7 +481,7 @@ def gerar_relatorio(
         for k, g in itens:
             linhas.append({
                 "grupo": k, "pessoas": g["pessoas"], "titulos": g["titulos"],
-                "sem_titulo": g["pessoas"] - g["titulos"], "em_familia": g["em_familia"],
+                "sem_titulo": g["pessoas"] - g["titulos"], "em_familia": g["em_fam"],
                 "nucleos": len(g["nucleos"]), "pct_eleitores": _pct(g["titulos"], tot_tit),
                 "ajudas": g["ajudas"], "valor": round(g["valor"], 2),
             })
