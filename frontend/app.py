@@ -519,6 +519,9 @@ def proibido(e):
 
 
 import rotas_extra  # noqa: E402,F401  (registra as telas novas)
+import assistente  # noqa: E402
+
+assistente.registrar(app, api, login_obrigatorio)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=9">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=10">
   {% block head %}{% endblock %}
 </head>
 <body{% block body_classe %}{% endblock %}>
@@ -16,13 +16,13 @@
   <header class="topo">
     <a class="marca" href="{{ url_for('lista') }}"><i data-lucide="heart-handshake" class="icone"></i><span>Gabinete</span></a>
     <nav>
-      <a class="nav-link{% if pagina_atual in ('lista', 'detalhe', 'editar_pessoa') %} ativo{% endif %}" href="{{ url_for('lista') }}"><i data-lucide="users" class="icone"></i><span>Pessoas</span></a>
-      <a class="nav-link{% if pagina_atual == 'mapa' %} ativo{% endif %}" href="{{ url_for('mapa') }}"><i data-lucide="map" class="icone"></i><span>Mapa</span></a>
-      <a class="nav-link{% if pagina_atual == 'pedidos' %} ativo{% endif %}" href="{{ url_for('pedidos') }}"><i data-lucide="clipboard-list" class="icone"></i><span>Pedidos</span></a>
-      <a class="nav-link{% if pagina_atual == 'cruzamentos' %} ativo{% endif %}" href="{{ url_for('cruzamentos') }}"><i data-lucide="git-compare-arrows" class="icone"></i><span>Cruzamentos</span></a>
-      <a class="nav-link{% if pagina_atual == 'aniversariantes' %} ativo{% endif %}" href="{{ url_for('aniversariantes') }}"><i data-lucide="cake" class="icone"></i><span>Aniversários</span></a>
-      {% if eh_admin %}<a class="nav-link{% if pagina_atual == 'painel' %} ativo{% endif %}" href="{{ url_for('painel') }}"><i data-lucide="chart-pie" class="icone"></i><span>Painel</span></a>{% endif %}
-      <a class="btn btn-sm" href="{{ url_for('nova_pessoa') }}"><i data-lucide="plus" class="icone icone-p"></i><span>Nova pessoa</span></a>
+      <a class="nav-link{% if pagina_atual in ('lista', 'detalhe', 'editar_pessoa') %} ativo{% endif %}" href="{{ url_for('lista') }}" title="Pessoas"><i data-lucide="users" class="icone"></i><span>Pessoas</span></a>
+      <a class="nav-link{% if pagina_atual == 'mapa' %} ativo{% endif %}" href="{{ url_for('mapa') }}" title="Mapa"><i data-lucide="map" class="icone"></i><span>Mapa</span></a>
+      <a class="nav-link{% if pagina_atual == 'pedidos' %} ativo{% endif %}" href="{{ url_for('pedidos') }}" title="Pedidos"><i data-lucide="clipboard-list" class="icone"></i><span>Pedidos</span></a>
+      <a class="nav-link{% if pagina_atual == 'cruzamentos' %} ativo{% endif %}" href="{{ url_for('cruzamentos') }}" title="Cruzamentos"><i data-lucide="git-compare-arrows" class="icone"></i><span>Cruzamentos</span></a>
+      <a class="nav-link{% if pagina_atual == 'aniversariantes' %} ativo{% endif %}" href="{{ url_for('aniversariantes') }}" title="Aniversários"><i data-lucide="cake" class="icone"></i><span>Aniversários</span></a>
+      {% if eh_admin %}<a class="nav-link{% if pagina_atual == 'painel' %} ativo{% endif %}" href="{{ url_for('painel') }}" title="Painel"><i data-lucide="chart-pie" class="icone"></i><span>Painel</span></a>{% endif %}
+      <a class="btn btn-sm" href="{{ url_for('nova_pessoa') }}" title="Nova pessoa"><i data-lucide="plus" class="icone icone-p"></i><span>Nova pessoa</span></a>
       <details class="menu-perfil">
         <summary title="{{ usuario.nome }}"><i data-lucide="menu" class="icone"></i><span class="perfil-bolha">{{ usuario.nome|iniciais }}</span></summary>
         <div class="menu-caixa">
@@ -56,5 +56,6 @@
   <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
   {% block scripts %}{% endblock %}
   <script>window.lucide && lucide.createIcons();</script>
+  {% if usuario %}{% include "_assistente.html" %}{% endif %}
 </body>
 </html>

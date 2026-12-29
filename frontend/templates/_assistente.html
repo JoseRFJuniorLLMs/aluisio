@@ -1,0 +1,14 @@
+<meta name="ia-csrf" content="{{ csrf }}">
+<button type="button" id="ia-abrir" class="ia-abrir" aria-label="Abrir assistente do gabinete">✦ Assistente IA</button>
+<section id="ia-painel" class="ia-painel" role="dialog" aria-label="Assistente do gabinete" hidden>
+  <header class="ia-cab"><div><strong>Assistente Aluisio</strong><small>Converse, consulte totais e abra telas</small></div>
+    <button type="button" id="ia-fechar" aria-label="Fechar assistente">×</button></header>
+  <div id="ia-falas" class="ia-falas" aria-live="polite"><p class="ia-dica">Pergunte, por exemplo, quantas pessoas estão cadastradas ou peça para abrir o mapa.</p></div>
+  <p id="ia-estado" class="ia-estado" role="status">Digite uma pergunta ou ative o microfone.</p>
+  <form id="ia-form" class="ia-form"><input id="ia-texto" maxlength="2000" placeholder="Digite sua pergunta" aria-label="Pergunta ao assistente" required>
+    <button type="submit">Enviar</button></form>
+  <div class="ia-acoes"><button type="button" id="ia-mic">🎙 Ativar voz</button><button type="button" id="ia-parar">Encerrar conversa</button></div>
+  <small class="ia-nota">A conversa é enviada ao Gemini. Cadastros precisam ser revisados e salvos por você.</small>
+</section>
+<link rel="stylesheet" href="{{ url_for('static', filename='assistente.css') }}">
+<script type="module" src="{{ url_for('static', filename='assistente.js') }}"></script>

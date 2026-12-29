@@ -88,9 +88,9 @@
 
 {% if dados.paginas > 1 %}
 <nav class="paginacao">
-  {% if dados.pagina > 1 %}<a href="{{ url_for('lista', q=q, pagina=dados.pagina-1) }}"><i data-lucide="chevron-left" class="icone icone-p"></i>Anterior</a>{% endif %}
+  {% if dados.pagina > 1 %}<a href="{{ url_for('lista', q=q or None, pagina=dados.pagina-1, modo=modo if modo != 'cards' else None) }}"><i data-lucide="chevron-left" class="icone icone-p"></i>Anterior</a>{% endif %}
   <span>Página {{ dados.pagina }} de {{ dados.paginas }}</span>
-  {% if dados.pagina < dados.paginas %}<a href="{{ url_for('lista', q=q, pagina=dados.pagina+1) }}">Próxima<i data-lucide="chevron-right" class="icone icone-p"></i></a>{% endif %}
+  {% if dados.pagina < dados.paginas %}<a href="{{ url_for('lista', q=q or None, pagina=dados.pagina+1, modo=modo if modo != 'cards' else None) }}">Próxima<i data-lucide="chevron-right" class="icone icone-p"></i></a>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

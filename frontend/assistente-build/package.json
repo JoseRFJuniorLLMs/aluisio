@@ -1,0 +1,8 @@
+{
+  "name": "aluisio-assistente-build",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "vite build" },
+  "dependencies": { "@google/genai": "3.8.0" },
+  "devDependencies": { "vite": "8.4.5" }
+}

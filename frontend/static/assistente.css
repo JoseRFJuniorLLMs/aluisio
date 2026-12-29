@@ -1,0 +1,9 @@
+.ia-abrir,.ia-painel button{border:0;border-radius:12px;cursor:pointer;font:inherit;font-weight:600}
+.ia-abrir{position:fixed;right:22px;bottom:22px;z-index:1000;background:#ff385c;color:white;padding:13px 18px;box-shadow:0 4px 18px #0003}
+.ia-painel[hidden],.ia-abrir[hidden]{display:none!important}
+.ia-painel{position:fixed;right:20px;bottom:20px;z-index:1001;width:min(390px,calc(100vw - 32px));max-height:calc(100dvh - 40px);display:flex;flex-direction:column;gap:10px;background:#fff;color:#252525;border:1px solid #ddd;border-radius:20px;padding:16px;box-shadow:0 8px 36px #0003}
+.ia-cab,.ia-acoes,.ia-form{display:flex;align-items:center;gap:8px}.ia-cab{justify-content:space-between}.ia-cab strong,.ia-cab small{display:block}.ia-cab small,.ia-nota,.ia-estado,.ia-dica{color:#666;font-size:.8rem}.ia-cab strong{font-size:1.12rem}
+.ia-painel button{background:#f1f1f1;color:#333;padding:8px 12px}.ia-cab button{font-size:1.4rem;line-height:1}.ia-form button,.ia-painel #ia-mic{background:#ff385c;color:white}
+.ia-falas{overflow:auto;min-height:100px;max-height:42vh;display:flex;flex-direction:column;gap:7px}.ia-falas p{margin:0;padding:9px 12px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}.ia-falas .ia-voce{align-self:flex-end;background:#ffe5ea}.ia-falas .ia-assistente{align-self:flex-start;background:#f1f1f1}
+.ia-form input{min-width:0;flex:1;border:1px solid #ccc;border-radius:10px;padding:9px;font:inherit}.ia-estado{margin:0}.ia-nota{line-height:1.35}
+@media(max-width:480px){.ia-painel{right:10px;bottom:10px;width:calc(100vw - 20px)}.ia-abrir{right:12px;bottom:12px}}
