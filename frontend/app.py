@@ -328,6 +328,13 @@ def lista():
     return render_template("lista.html", dados=dados, q=q, resumo=resumo, modo=modo, aniv_hoje=aniv_hoje)
 
 
+def _zonas_opcoes():
+    try:
+        return api("GET", "/api/zonas").json().get("zonas", [])
+    except ErroAPI:
+        return []
+
+
 @app.route("/pessoas/nova", methods=["GET", "POST"])
 @login_obrigatorio
 def nova_pessoa():
@@ -344,7 +351,7 @@ def nova_pessoa():
             return redirect(url_for("detalhe", pessoa_id=criada["id"]))
         except ErroAPI as e:
             flash(e.detalhe, "erro")
-    return render_template("form.html", pessoa=pessoa, novo=True)
+    return render_template("form.html", pessoa=pessoa, novo=True, zonas_lista=_zonas_opcoes())
 
 
 @app.get("/pessoas/<int:pessoa_id>")
@@ -387,7 +394,7 @@ def editar_pessoa(pessoa_id):
         except ErroAPI as e:
             flash(e.detalhe, "erro")
             pessoa |= dados
-    return render_template("form.html", pessoa=pessoa, novo=False)
+    return render_template("form.html", pessoa=pessoa, novo=False, zonas_lista=_zonas_opcoes())
 
 
 @app.post("/pessoas/<int:pessoa_id>/excluir")

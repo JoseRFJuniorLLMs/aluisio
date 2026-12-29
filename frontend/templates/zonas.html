@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% from "_whatsapp.html" import botao as whats %}
+{% block titulo %}Zonas eleitorais{% endblock %}
+{% block corpo %}
+<div class="cabecalho-secao">
+  <div>
+    <h1>Zonas eleitorais</h1>
+    <p class="mudo" style="margin:-.8rem 0 0">Cadastre as zonas eleitorais para acompanhar quantos eleitores (com título) e pessoas você tem em cada uma.</p>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi">
+    <span>Zonas cadastradas</span>
+    <strong>{{ d.kpis.total_zonas }}</strong>
+    <small>{{ d.kpis.total_nao_cadastradas }} encontrada(s) sem cadastro</small>
+  </div>
+  <div class="kpi">
+    <span>Eleitores em zonas cadastradas</span>
+    <strong>{{ d.kpis.eleitores_em_zonas }}</strong>
+    <small>de {{ d.kpis.total_eleitores }} com título na base</small>
+  </div>
+  <div class="kpi">
+    <span>Pessoas em zonas cadastradas</span>
+    <strong>{{ d.kpis.pessoas_em_zonas }}</strong>
+    <small>de {{ d.kpis.total_pessoas }} no total</small>
+  </div>
+  <div class="kpi">
+    <span>Sem zona informada</span>
+    <strong>{{ d.kpis.sem_zona_pessoas }}</strong>
+    <small>{{ d.kpis.sem_zona_eleitores }} com título</small>
+  </div>
+</div>
+
+<section class="cartao">
+  <h2 style="margin-bottom:.9rem"><i data-lucide="plus-circle" class="icone" style="color:var(--coral);vertical-align:-3px"></i> Cadastrar zona eleitoral</h2>
+  <form method="post" action="{{ url_for('criar_zona') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grade">
+      <label>Número da zona *<input name="numero" required placeholder="Ex.: 010" inputmode="numeric" maxlength="20"></label>
+      <label class="col-2">Nome / identificação<input name="nome" placeholder="Ex.: Zona 010 — Sede / Centro" maxlength="160"></label>
+      <label class="col-2">Local de referência<input name="local" placeholder="Ex.: Escola Estadual, endereço, região" maxlength="200"></label>
+      <label>Meta de eleitores<input type="number" name="meta_eleitores" min="0" placeholder="Opcional"></label>
+      <label>Cidade<input name="cidade" value="{{ cidade_padrao }}" maxlength="100"></label>
+      <label>UF<input name="uf" value="{{ uf_padrao }}" maxlength="2"></label>
+      <label class="col-2">Observações<input name="observacoes" placeholder="Anotações internas sobre esta zona"></label>
+    </div>
+    <div class="acoes" style="margin-top:1rem">
+      <button class="btn"><i data-lucide="check" class="icone icone-p"></i>Cadastrar zona</button>
+    </div>
+  </form>
+</section>
+
+{% if d.zonas %}
+<h2 style="margin:1.2rem 0 .8rem">Zonas cadastradas</h2>
+<div class="nucleos-lista">
+  {% for z in d.zonas %}
+  <details class="nucleo-card"{% if loop.index <= 3 %} open{% endif %}>
+    <summary>
+      <div class="nucleo-titulo">
+        <strong>Zona {{ z.numero }}{% if z.nome %} — {{ z.nome }}{% endif %}</strong>
+        <small class="mudo">
+          {% if z.local %}{{ z.local }}{% endif %}
+          {% if z.cidade %}{% if z.local %} · {% endif %}{{ z.cidade }}{% if z.uf %}/{{ z.uf }}{% endif %}{% endif %}
+        </small>
+      </div>
+      <div class="nucleo-badges">
+        <span class="etiqueta st-resolvido"><strong>{{ z.com_titulo }}</strong> eleitor(es)</span>
+        <span class="chip-motivo"><strong>{{ z.total_pessoas }}</strong> pessoa(s)</span>
+        {% if z.qtd_nucleos %}<span class="chip-motivo"><strong>{{ z.qtd_nucleos }}</strong> família(s)</span>{% endif %}
+        {% if z.secoes %}<span class="chip-motivo">{{ z.secoes|length }} seção(ões)</span>{% endif %}
+        <span class="chip-motivo">{{ z.valor_total|reais }}</span>
+      </div>
+    </summary>
+    <div class="nucleo-corpo">
+      {% if z.meta_eleitores %}
+      <div style="margin-bottom:.85rem">
+        <div class="mudo">Meta: <strong>{{ z.com_titulo }}</strong> / {{ z.meta_eleitores }} eleitores ({{ z.percentual_meta }}%)</div>
+        <div class="barra-mini" style="height:8px;max-width:420px"><span style="width:{{ z.percentual_meta }}%"></span></div>
+      </div>
+      {% endif %}
+
+      {% if z.observacoes %}
+      <p class="mudo" style="margin:0 0 .7rem">{{ z.observacoes }}</p>
+      {% endif %}
+
+      {% if z.secoes %}
+      <div class="mudo" style="margin-bottom:.75rem">
+        Seções nesta zona:
+        {% for s in z.secoes %}
+          <span class="chip-motivo">{{ 'Seção ' ~ s.secao if s.secao != 'Sem seção' else 'Sem seção' }}: <strong>{{ s.com_titulo }}</strong> eleitor(es) ({{ s.total }} cad.)</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if z.pessoas %}
+      <div class="tabela-wrap-rel" style="margin-top:0">
+        <table class="tabela-simples">
+          <thead><tr><th>Pessoa</th><th>Título</th><th>Seção</th><th>Bairro</th><th>Ajudas</th><th>Valor</th><th></th></tr></thead>
+          <tbody>
+            {% for p in z.pessoas %}
+            <tr>
+              <td>
+                <a class="pessoa-mini" href="{{ url_for('detalhe', pessoa_id=p.id) }}">
+                  {% if p.tem_foto %}<img src="{{ url_for('foto', pessoa_id=p.id) }}" alt="">{% else %}<span class="avatar-mini {{ p.nome|grad }}">{{ p.nome|iniciais }}</span>{% endif %}
+                  <strong>{{ p.nome }}</strong>
+                </a>
+              </td>
+              <td>{% if p.titulo_eleitor %}{{ p.titulo_eleitor|titulo }}{% else %}<span class="mudo">Sem título</span>{% endif %}</td>
+              <td>{{ p.secao_eleitoral or '—' }}</td>
+              <td class="mudo">{{ p.bairro or '—' }}</td>
+              <td>{{ p.ajudas }}</td>
+              <td>{{ p.valor|reais }}</td>
+              <td>{{ whats(p.telefone, p.nome) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="mudo">Nenhum eleitor ou pessoa cadastrado nesta zona ainda.</p>
+      {% endif %}
+
+      <div class="acoes" style="margin-top:.9rem;justify-content:space-between">
+        <div class="acoes">
+          <a class="btn btn-sm btn-claro" href="{{ url_for('cruzamentos', aba='nucleos', zona=z.numero) }}"><i data-lucide="git-compare-arrows" class="icone icone-p"></i>Ver famílias na zona</a>
+          {% if eh_admin %}
+          <a class="btn btn-sm btn-claro" href="{{ url_for('relatorios', tipo='pessoas', zona=z.numero, ver='1') }}"><i data-lucide="file-spreadsheet" class="icone icone-p"></i>Relatório</a>
+          {% endif %}
+        </div>
+        {% if eh_admin %}
+        <form method="post" action="{{ url_for('excluir_zona', zona_id=z.id) }}" class="inline" onsubmit="return confirm('Remover o cadastro da Zona {{ z.numero }}? As pessoas continuarão salvas.')">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="link perigo">Excluir cadastro da zona</button>
+        </form>
+        {% endif %}
+      </div>
+
+      <details style="margin-top:.8rem">
+        <summary class="mudo" style="cursor:pointer;font-weight:600;padding:0;border:0">Editar dados da Zona {{ z.numero }}</summary>
+        <form method="post" action="{{ url_for('editar_zona', zona_id=z.id) }}" style="margin-top:.7rem">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <div class="grade">
+            <label>Número *<input name="numero" value="{{ z.numero }}" required maxlength="20"></label>
+            <label class="col-2">Nome / identificação<input name="nome" value="{{ z.nome or '' }}" maxlength="160"></label>
+            <label class="col-2">Local de referência<input name="local" value="{{ z.local or '' }}" maxlength="200"></label>
+            <label>Meta de eleitores<input type="number" name="meta_eleitores" min="0" value="{{ z.meta_eleitores if z.meta_eleitores is not none else '' }}"></label>
+            <label>Cidade<input name="cidade" value="{{ z.cidade or '' }}" maxlength="100"></label>
+            <label>UF<input name="uf" value="{{ z.uf or '' }}" maxlength="2"></label>
+            <label class="col-2">Observações<input name="observacoes" value="{{ z.observacoes or '' }}"></label>
+          </div>
+          <button class="btn btn-sm btn-claro" style="margin-top:.8rem"><i data-lucide="save" class="icone icone-p"></i>Salvar alterações</button>
+        </form>
+      </details>
+    </div>
+  </details>
+  {% endfor %}
+</div>
+{% else %}
+<div class="vazio-grande">
+  <i data-lucide="vote" class="icone"></i>
+  <p>Nenhuma zona eleitoral cadastrada ainda.</p>
+  <p class="mudo">Use o formulário acima para cadastrar as zonas e acompanhar a contagem de eleitores.</p>
+</div>
+{% endif %}
+
+{% if d.nao_cadastradas %}
+<section class="cartao" style="margin-top:1.5rem">
+  <h2 style="margin-bottom:.3rem">Zonas encontradas nos cadastros (ainda não cadastradas)</h2>
+  <p class="mudo" style="margin:0 0 .9rem">Estas zonas já aparecem na ficha de pessoas cadastradas. Clique em cadastrar para acompanhá-las oficialmente.</p>
+  <div class="nucleos-lista">
+    {% for nc in d.nao_cadastradas %}
+    <div class="pessoa-mini" style="justify-content:space-between;flex-wrap:wrap">
+      <div class="quem">
+        <strong>Zona {{ nc.numero }}</strong>
+        <small>{{ nc.com_titulo }} eleitor(es) com título · {{ nc.total_pessoas }} pessoa(s) · {{ nc.secoes|length }} seção(ões)</small>
+      </div>
+      <form method="post" action="{{ url_for('criar_zona') }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="numero" value="{{ nc.numero }}">
+        <input type="hidden" name="cidade" value="{{ cidade_padrao }}">
+        <input type="hidden" name="uf" value="{{ uf_padrao }}">
+        <button class="btn btn-sm btn-claro"><i data-lucide="plus" class="icone icone-p"></i>Cadastrar zona {{ nc.numero }}</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

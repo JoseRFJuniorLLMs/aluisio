@@ -15,7 +15,12 @@
       <label>CPF *<input name="cpf" value="{{ (pessoa.cpf or '')|cpf }}" required inputmode="numeric" placeholder="000.000.000-00" data-mascara="cpf"></label>
       <label>Data de nascimento<input type="date" name="data_nascimento" value="{{ pessoa.data_nascimento or '' }}"></label>
       <label>Título de eleitor<input name="titulo_eleitor" value="{{ (pessoa.titulo_eleitor or '')|titulo }}" inputmode="numeric" placeholder="0000 0000 0000"></label>
-      <label>Zona<input name="zona_eleitoral" value="{{ pessoa.zona_eleitoral or '' }}" inputmode="numeric"></label>
+      <label>Zona<input name="zona_eleitoral" value="{{ pessoa.zona_eleitoral or '' }}" inputmode="numeric" list="lista-zonas" placeholder="Ex.: 010"></label>
+      {% if zonas_lista %}
+      <datalist id="lista-zonas">
+        {% for z in zonas_lista %}<option value="{{ z.numero }}">{{ z.nome or z.local or ('Zona ' ~ z.numero) }}</option>{% endfor %}
+      </datalist>
+      {% endif %}
       <label>Seção<input name="secao_eleitoral" value="{{ pessoa.secao_eleitoral or '' }}" inputmode="numeric"></label>
       <label>Telefone / WhatsApp<input name="telefone" value="{{ pessoa.telefone or '' }}" inputmode="tel"></label>
       <label>E-mail<input type="email" name="email" value="{{ pessoa.email or '' }}"></label>

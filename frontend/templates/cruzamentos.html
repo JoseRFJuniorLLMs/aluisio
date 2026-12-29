@@ -45,6 +45,9 @@
   <a class="aba{% if aba == 'duplicados' %} ativo{% endif %}" href="{{ url_for('cruzamentos', aba='duplicados') }}">
     <i data-lucide="alert-triangle" class="icone icone-p"></i>Títulos duplicados <em>{{ d.duplicados|length }}</em>
   </a>
+  <a class="aba" href="{{ url_for('zonas') }}">
+    <i data-lucide="map-pinned" class="icone icone-p"></i>Cadastro de zonas
+  </a>
 </div>
 
 {% if aba in ('nucleos', 'sugestoes', 'secoes') %}

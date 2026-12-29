@@ -114,3 +114,21 @@ class Vinculo(Base):
     parente_id: Mapped[int] = mapped_column(ForeignKey("pessoas.id", ondelete="CASCADE"), index=True)
     parentesco: Mapped[str] = mapped_column(String(30))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ZonaEleitoral(Base):
+    """Cadastro de zonas eleitorais do gabinete para acompanhar contagem de eleitores."""
+    __tablename__ = "zonas_eleitorais"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    numero: Mapped[str] = mapped_column(String(20), unique=True, index=True)
+    nome: Mapped[str | None] = mapped_column(String(160))
+    local: Mapped[str | None] = mapped_column(String(200))
+    cidade: Mapped[str | None] = mapped_column(String(100))
+    uf: Mapped[str | None] = mapped_column(String(2))
+    meta_eleitores: Mapped[int | None] = mapped_column(Integer)
+    observacoes: Mapped[str | None] = mapped_column(Text)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

@@ -161,6 +161,62 @@ def ligar_sugestao():
     return redirect(voltar if voltar.startswith("/") and not voltar.startswith("//") else url_for("cruzamentos", aba="sugestoes"))
 
 
+# ---------------------------------------------------------------- zonas eleitorais
+def _zona_form():
+    meta_raw = (request.form.get("meta_eleitores") or "").strip()
+    meta = int(meta_raw) if meta_raw.isdigit() else None
+    return {
+        "numero": (request.form.get("numero") or "").strip(),
+        "nome": (request.form.get("nome") or "").strip() or None,
+        "local": (request.form.get("local") or "").strip() or None,
+        "cidade": (request.form.get("cidade") or "").strip() or None,
+        "uf": (request.form.get("uf") or "").strip() or None,
+        "meta_eleitores": meta,
+        "observacoes": (request.form.get("observacoes") or "").strip() or None,
+    }
+
+
+@app.get("/zonas")
+@login_obrigatorio
+def zonas():
+    from app import CIDADE_PADRAO, UF_PADRAO
+    dados = api("GET", "/api/zonas").json()
+    return render_template("zonas.html", d=dados, cidade_padrao=CIDADE_PADRAO, uf_padrao=UF_PADRAO)
+
+
+@app.post("/zonas")
+@login_obrigatorio
+def criar_zona():
+    try:
+        api("POST", "/api/zonas", json=_zona_form())
+        flash("Zona eleitoral cadastrada.", "ok")
+    except ErroAPI as e:
+        flash(e.detalhe, "erro")
+    return redirect(url_for("zonas"))
+
+
+@app.post("/zonas/<int:zona_id>/editar")
+@login_obrigatorio
+def editar_zona(zona_id):
+    try:
+        api("PUT", f"/api/zonas/{zona_id}", json=_zona_form())
+        flash("Zona eleitoral atualizada.", "ok")
+    except ErroAPI as e:
+        flash(e.detalhe, "erro")
+    return redirect(url_for("zonas"))
+
+
+@app.post("/zonas/<int:zona_id>/excluir")
+@admin_obrigatorio
+def excluir_zona(zona_id):
+    try:
+        api("DELETE", f"/api/zonas/{zona_id}")
+        flash("Cadastro da zona removido (as pessoas continuam salvas).", "ok")
+    except ErroAPI as e:
+        flash(e.detalhe, "erro")
+    return redirect(url_for("zonas"))
+
+
 # ---------------------------------------------------------------- painel
 @app.get("/painel")
 @admin_obrigatorio
