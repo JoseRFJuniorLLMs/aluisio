@@ -5,7 +5,7 @@
 <div class="cabecalho-secao">
   <div>
     <h1>Cruzamentos</h1>
-    <p class="mudo" style="margin:-.8rem 0 0">Análise interna apenas desta base: núcleos familiares, eleitores por família, sugestões de parentesco e alertas de título duplicado.</p>
+    <p class="mudo" style="margin:-.8rem 0 0">Análise interna apenas desta base: núcleos familiares, eleitores por família e sugestões de parentesco.</p>
   </div>
 </div>
 
@@ -26,9 +26,9 @@
     <small>{{ d.kpis.sugestoes_alta }} de confiança alta</small>
   </div>
   <div class="kpi">
-    <span>Títulos duplicados</span>
-    <strong class="{{ 'perigo' if d.kpis.titulos_duplicados else '' }}">{{ d.kpis.titulos_duplicados }}</strong>
-    <small>{{ 'revisar cadastros' if d.kpis.titulos_duplicados else 'nenhuma duplicidade' }}</small>
+    <span>Na mesma seção</span>
+    <strong>{{ d.kpis.nucleos_mesma_secao }}</strong>
+    <small>núcleo(s) votando juntos</small>
   </div>
 </div>
 
@@ -41,9 +41,6 @@
   </a>
   <a class="aba{% if aba == 'secoes' %} ativo{% endif %}" href="{{ url_for('cruzamentos', aba='secoes', zona=f.zona, secao=f.secao) }}">
     <i data-lucide="vote" class="icone icone-p"></i>Por seção eleitoral <em>{{ d.secoes|length }}</em>
-  </a>
-  <a class="aba{% if aba == 'duplicados' %} ativo{% endif %}" href="{{ url_for('cruzamentos', aba='duplicados') }}">
-    <i data-lucide="alert-triangle" class="icone icone-p"></i>Títulos duplicados <em>{{ d.duplicados|length }}</em>
   </a>
   <a class="aba" href="{{ url_for('zonas') }}">
     <i data-lucide="map-pinned" class="icone icone-p"></i>Cadastro de zonas
@@ -247,38 +244,6 @@
   </div>
   {% else %}
   <div class="vazio-grande"><i data-lucide="vote" class="icone"></i><p>Nenhuma seção encontrada.</p></div>
-  {% endif %}
-
-{# ------------------------------------------------------------ ABA: DUPLICADOS #}
-{% elif aba == 'duplicados' %}
-  {% if d.duplicados %}
-  <p class="mudo" style="margin:-.4rem 0 1rem">Estes títulos de eleitor aparecem em mais de um cadastro nesta base. Novos cadastros duplicados já são bloqueados automaticamente.</p>
-  {% for dup in d.duplicados %}
-  <div class="cartao" style="border-color:#f5c2b8">
-    <div class="cabecalho-secao" style="margin-bottom:.7rem">
-      <strong class="perigo"><i data-lucide="alert-triangle" class="icone icone-p" style="vertical-align:-3px"></i> Título {{ dup.titulo_eleitor|titulo }}</strong>
-      <span class="mudo">{{ dup.pessoas|length }} cadastros</span>
-    </div>
-    <div class="familia-lista">
-      {% for p in dup.pessoas %}
-      <div class="pessoa-mini">
-        {% if p.tem_foto %}<img src="{{ url_for('foto', pessoa_id=p.id) }}" alt="">{% else %}<span class="avatar-mini {{ p.nome|grad }}">{{ p.nome|iniciais }}</span>{% endif %}
-        <div class="quem">
-          <a href="{{ url_for('detalhe', pessoa_id=p.id) }}">{{ p.nome }}</a>
-          <small>CPF {{ p.cpf|cpf }}{% if p.bairro %} · {{ p.bairro }}{% endif %}</small>
-        </div>
-        {{ whats(p.telefone, p.nome) }}
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-  {% endfor %}
-  {% else %}
-  <div class="vazio-grande">
-    <i data-lucide="circle-check" class="icone" style="color:var(--ok)"></i>
-    <p>Nenhum título de eleitor duplicado nesta base.</p>
-    <p class="mudo">Novos cadastros com título já existente são bloqueados automaticamente.</p>
-  </div>
   {% endif %}
 {% endif %}
 {% endblock %}

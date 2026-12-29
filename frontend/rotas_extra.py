@@ -129,7 +129,7 @@ def liderancas():
 @login_obrigatorio
 def cruzamentos():
     aba = request.args.get("aba", "nucleos")
-    if aba not in ("nucleos", "sugestoes", "secoes", "duplicados"):
+    if aba not in ("nucleos", "sugestoes", "secoes"):
         aba = "nucleos"
     params = {k: request.args.get(k, "").strip() for k in ("q", "bairro", "zona", "secao", "confianca")}
     dados = api("GET", "/api/cruzamentos", params={k: v for k, v in params.items() if v}).json()

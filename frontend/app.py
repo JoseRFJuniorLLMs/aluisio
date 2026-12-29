@@ -335,6 +335,20 @@ def _zonas_opcoes():
         return []
 
 
+@app.get("/verificar-titulo")
+@login_obrigatorio
+def verificar_titulo():
+    from flask import jsonify
+    params = {"titulo": request.args.get("titulo", "")}
+    excluir = request.args.get("excluir", type=int)
+    if excluir:
+        params["excluir"] = excluir
+    try:
+        return jsonify(api("GET", "/api/pessoas/verificar-titulo", params=params).json())
+    except ErroAPI:
+        return jsonify({"existe": False, "nome": None})
+
+
 @app.route("/pessoas/nova", methods=["GET", "POST"])
 @login_obrigatorio
 def nova_pessoa():

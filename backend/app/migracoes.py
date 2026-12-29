@@ -35,3 +35,18 @@ def migrar() -> None:
                     conn.execute(text(f"ALTER TABLE {tabela} ADD COLUMN {coluna} {tipo}"))
         if engine.dialect.name == "postgresql":
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_pessoas_indicado_por_id ON pessoas (indicado_por_id)"))
+            # Trava no próprio banco contra título duplicado, quando não há legado duplicado.
+            dups = conn.execute(text(
+                "SELECT count(*) FROM ("
+                "  SELECT titulo_eleitor FROM pessoas "
+                "  WHERE titulo_eleitor IS NOT NULL AND titulo_eleitor <> '' "
+                "  GROUP BY titulo_eleitor HAVING count(*) > 1"
+                ") t"
+            )).scalar() or 0
+            if dups == 0:
+                conn.execute(text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ux_pessoas_titulo_eleitor "
+                    "ON pessoas (titulo_eleitor) WHERE titulo_eleitor IS NOT NULL AND titulo_eleitor <> ''"
+                ))
+            else:
+                log.warning("Há %s título(s) duplicado(s) legado(s); corrija para ativar índice único no banco.", dups)

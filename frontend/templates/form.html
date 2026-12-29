@@ -14,7 +14,10 @@
       <label class="col-2">Nome completo *<input name="nome" value="{{ pessoa.nome or '' }}" required maxlength="200"></label>
       <label>CPF *<input name="cpf" value="{{ (pessoa.cpf or '')|cpf }}" required inputmode="numeric" placeholder="000.000.000-00" data-mascara="cpf"></label>
       <label>Data de nascimento<input type="date" name="data_nascimento" value="{{ pessoa.data_nascimento or '' }}"></label>
-      <label>Título de eleitor<input name="titulo_eleitor" value="{{ (pessoa.titulo_eleitor or '')|titulo }}" inputmode="numeric" placeholder="0000 0000 0000"></label>
+      <label>Título de eleitor
+        <input name="titulo_eleitor" id="titulo_eleitor" value="{{ (pessoa.titulo_eleitor or '')|titulo }}" inputmode="numeric" placeholder="0000 0000 0000"{% if pessoa.id %} data-excluir="{{ pessoa.id }}"{% endif %}>
+        <small id="aviso-titulo" class="perigo" style="display:none;margin-top:.25rem;font-weight:600"></small>
+      </label>
       <label>Zona<input name="zona_eleitoral" value="{{ pessoa.zona_eleitoral or '' }}" inputmode="numeric" list="lista-zonas" placeholder="Ex.: 010"></label>
       {% if zonas_lista %}
       <datalist id="lista-zonas">
@@ -78,4 +81,41 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="{{ url_for('static', filename='form.js') }}?v=4"></script>
 <script src="{{ url_for('static', filename='autocompletar.js') }}?v=1"></script>
+<script>
+(() => {
+  const inp = document.getElementById('titulo_eleitor');
+  const aviso = document.getElementById('aviso-titulo');
+  if (!inp || !aviso) return;
+  let seq = 0;
+  async function checar() {
+    const digitos = (inp.value || '').replace(/\D/g, '');
+    if (digitos.length !== 12) {
+      inp.setCustomValidity('');
+      aviso.style.display = 'none';
+      aviso.textContent = '';
+      return;
+    }
+    const meu = ++seq;
+    const qs = new URLSearchParams({ titulo: digitos });
+    if (inp.dataset.excluir) qs.set('excluir', inp.dataset.excluir);
+    try {
+      const r = await fetch('/verificar-titulo?' + qs.toString());
+      if (!r.ok || meu !== seq) return;
+      const d = await r.json();
+      if (d.existe) {
+        const msg = 'Este título já está cadastrado para ' + (d.nome || 'outra pessoa') + '.';
+        inp.setCustomValidity(msg);
+        aviso.textContent = msg;
+        aviso.style.display = 'block';
+      } else {
+        inp.setCustomValidity('');
+        aviso.style.display = 'none';
+        aviso.textContent = '';
+      }
+    } catch (_) {}
+  }
+  inp.addEventListener('input', checar);
+  inp.addEventListener('blur', checar);
+})();
+</script>
 {% endblock %}

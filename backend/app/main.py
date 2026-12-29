@@ -272,6 +272,22 @@ def criar_pessoa(dados: schemas.PessoaCriar, u: models.Usuario = UsuarioAtual,
     return _pessoa_completa(db, pessoa)
 
 
+@app.get("/api/pessoas/verificar-titulo", dependencies=[api, UsuarioAtual])
+def verificar_titulo(
+    titulo: str = Query(default=""),
+    excluir: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    d = so_digitos(titulo)
+    if len(d) != 12:
+        return {"existe": False, "nome": None}
+    q = select(models.Pessoa).where(models.Pessoa.titulo_eleitor == d)
+    if excluir is not None:
+        q = q.where(models.Pessoa.id != excluir)
+    outra = db.scalar(q)
+    return {"existe": bool(outra), "nome": outra.nome if outra else None}
+
+
 @app.get("/api/pessoas/{pessoa_id}", response_model=schemas.PessoaOut, dependencies=[api, UsuarioAtual])
 def obter_pessoa(pessoa_id: int, db: Session = Depends(get_db)):
     return _pessoa_completa(db, _buscar(db, pessoa_id))
