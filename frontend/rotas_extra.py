@@ -124,6 +124,43 @@ def liderancas():
     return render_template("liderancas.html", lista=api("GET", "/api/liderancas").json())
 
 
+# ---------------------------------------------------------------- cruzamentos (família × eleitores)
+@app.get("/cruzamentos")
+@login_obrigatorio
+def cruzamentos():
+    aba = request.args.get("aba", "nucleos")
+    if aba not in ("nucleos", "sugestoes", "secoes", "duplicados"):
+        aba = "nucleos"
+    params = {k: request.args.get(k, "").strip() for k in ("q", "bairro", "zona", "secao", "confianca")}
+    dados = api("GET", "/api/cruzamentos", params={k: v for k, v in params.items() if v}).json()
+    parentescos = api("GET", "/api/parentescos").json()
+    return render_template(
+        "cruzamentos.html",
+        d=dados,
+        aba=aba,
+        f=params,
+        parentescos=parentescos,
+    )
+
+
+@app.post("/cruzamentos/ligar")
+@login_obrigatorio
+def ligar_sugestao():
+    pessoa_id = request.form.get("pessoa_id", type=int)
+    parente_id = request.form.get("parente_id", type=int)
+    parentesco = (request.form.get("parentesco") or "Outro").strip()
+    try:
+        api("POST", f"/api/pessoas/{pessoa_id}/familia", json={
+            "parente_id": parente_id,
+            "parentesco": parentesco,
+        })
+        flash("Parentes ligados! O núcleo familiar foi atualizado.", "ok")
+    except ErroAPI as e:
+        flash(e.detalhe, "erro")
+    voltar = request.form.get("voltar") or url_for("cruzamentos", aba="sugestoes")
+    return redirect(voltar if voltar.startswith("/") and not voltar.startswith("//") else url_for("cruzamentos", aba="sugestoes"))
+
+
 # ---------------------------------------------------------------- painel
 @app.get("/painel")
 @admin_obrigatorio

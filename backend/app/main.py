@@ -51,9 +51,10 @@ def preparar_banco():
             time.sleep(1 + tentativa)
 
 
-from . import rotas_admin, rotas_pedidos, rotas_relatorios, rotas_vinculos  # noqa: E402
+from . import rotas_admin, rotas_cruzamentos, rotas_pedidos, rotas_relatorios, rotas_vinculos  # noqa: E402
 
 app.include_router(rotas_admin.r)
+app.include_router(rotas_cruzamentos.r)
 app.include_router(rotas_pedidos.r)
 app.include_router(rotas_relatorios.r)
 app.include_router(rotas_vinculos.r)
@@ -186,6 +187,20 @@ def _checar_indicacao(db: Session, pessoa_id: int | None, indicado_por_id: int |
         raise HTTPException(422, "Quem indicou não foi encontrado.")
 
 
+def _checar_titulo_unico(db: Session, pessoa_id: int | None, titulo: str | None) -> None:
+    if not titulo:
+        return
+    q = select(models.Pessoa).where(models.Pessoa.titulo_eleitor == titulo)
+    if pessoa_id is not None:
+        q = q.where(models.Pessoa.id != pessoa_id)
+    outra = db.scalar(q)
+    if outra:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Já existe uma pessoa com este título de eleitor ({outra.nome})",
+        )
+
+
 CAMPOS_AUDITADOS = [
     "cpf", "nome", "titulo_eleitor", "zona_eleitoral", "secao_eleitoral", "data_nascimento", "telefone",
     "email", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "observacoes",
@@ -240,6 +255,7 @@ def listar_pessoas(
 def criar_pessoa(dados: schemas.PessoaCriar, u: models.Usuario = UsuarioAtual,
                  ip: str = Depends(ip_cliente), db: Session = Depends(get_db)):
     _checar_indicacao(db, None, dados.indicado_por_id)
+    _checar_titulo_unico(db, None, dados.titulo_eleitor)
     pessoa = models.Pessoa(**dados.model_dump(), criado_por_id=u.id, atualizado_por_id=u.id)
     db.add(pessoa)
     try:
@@ -265,6 +281,8 @@ def atualizar_pessoa(pessoa_id: int, dados: schemas.PessoaAtualizar, u: models.U
                      ip: str = Depends(ip_cliente), db: Session = Depends(get_db)):
     pessoa = _buscar(db, pessoa_id)
     _checar_indicacao(db, pessoa_id, dados.indicado_por_id)
+    if dados.titulo_eleitor != pessoa.titulo_eleitor:
+        _checar_titulo_unico(db, pessoa_id, dados.titulo_eleitor)
     antes = _foto(pessoa)
     antes_end = _endereco(pessoa)
     antes_geo = (pessoa.latitude, pessoa.longitude)

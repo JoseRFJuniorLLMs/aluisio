@@ -362,8 +362,10 @@ def detalhe(pessoa_id):
     indicados = api("GET", f"/api/pessoas/{pessoa_id}/indicados").json()
     equipe = api("GET", "/api/usuarios/nomes").json()
     parentescos = api("GET", "/api/parentescos").json()
+    cruzamentos = api("GET", f"/api/pessoas/{pessoa_id}/cruzamentos").json()
     return render_template("detalhe.html", p=pessoa, tipos=TIPOS_AJUDA, pedidos=pedidos, familia=familia,
                            indicados=indicados, equipe=equipe, parentescos=parentescos,
+                           cruzamentos=cruzamentos,
                            categorias=CATEGORIAS_PEDIDO, status_nomes=STATUS_PEDIDO)
 
 

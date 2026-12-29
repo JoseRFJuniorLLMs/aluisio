@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+{% from "_whatsapp.html" import botao as whats %}
+{% block titulo %}Cruzamentos — Família e Eleitores{% endblock %}
+{% block corpo %}
+<div class="cabecalho-secao">
+  <div>
+    <h1>Cruzamentos</h1>
+    <p class="mudo" style="margin:-.8rem 0 0">Análise interna apenas desta base: núcleos familiares, eleitores por família, sugestões de parentesco e alertas de título duplicado.</p>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi">
+    <span>Núcleos familiares</span>
+    <strong>{{ d.kpis.total_nucleos }}</strong>
+    <small>{{ d.kpis.pessoas_em_familia }} pessoa(s) ligada(s)</small>
+  </div>
+  <div class="kpi">
+    <span>Eleitores em famílias</span>
+    <strong>{{ d.kpis.eleitores_em_familia }}</strong>
+    <small>de {{ d.kpis.total_com_titulo }} com título · {{ d.kpis.nucleos_mesma_secao }} núcleo(s) na mesma seção</small>
+  </div>
+  <div class="kpi">
+    <span>Possíveis familiares</span>
+    <strong>{{ d.kpis.total_sugestoes }}</strong>
+    <small>{{ d.kpis.sugestoes_alta }} de confiança alta</small>
+  </div>
+  <div class="kpi">
+    <span>Títulos duplicados</span>
+    <strong class="{{ 'perigo' if d.kpis.titulos_duplicados else '' }}">{{ d.kpis.titulos_duplicados }}</strong>
+    <small>{{ 'revisar cadastros' if d.kpis.titulos_duplicados else 'nenhuma duplicidade' }}</small>
+  </div>
+</div>
+
+<div class="abas">
+  <a class="aba{% if aba == 'nucleos' %} ativo{% endif %}" href="{{ url_for('cruzamentos', aba='nucleos', q=f.q, bairro=f.bairro, zona=f.zona, secao=f.secao) }}">
+    <i data-lucide="users" class="icone icone-p"></i>Núcleos familiares <em>{{ d.nucleos|length }}</em>
+  </a>
+  <a class="aba{% if aba == 'sugestoes' %} ativo{% endif %}" href="{{ url_for('cruzamentos', aba='sugestoes', q=f.q, bairro=f.bairro, zona=f.zona, secao=f.secao, confianca=f.confianca) }}">
+    <i data-lucide="sparkles" class="icone icone-p"></i>Possíveis familiares <em>{{ d.sugestoes|length }}</em>
+  </a>
+  <a class="aba{% if aba == 'secoes' %} ativo{% endif %}" href="{{ url_for('cruzamentos', aba='secoes', zona=f.zona, secao=f.secao) }}">
+    <i data-lucide="vote" class="icone icone-p"></i>Por seção eleitoral <em>{{ d.secoes|length }}</em>
+  </a>
+  <a class="aba{% if aba == 'duplicados' %} ativo{% endif %}" href="{{ url_for('cruzamentos', aba='duplicados') }}">
+    <i data-lucide="alert-triangle" class="icone icone-p"></i>Títulos duplicados <em>{{ d.duplicados|length }}</em>
+  </a>
+</div>
+
+{% if aba in ('nucleos', 'sugestoes', 'secoes') %}
+<form method="get" class="cartao" style="padding:1rem 1.2rem">
+  <input type="hidden" name="aba" value="{{ aba }}">
+  <div class="filtros-rel">
+    {% if aba in ('nucleos', 'sugestoes') %}
+    <label>Buscar (nome, bairro, CPF, título)
+      <input name="q" value="{{ f.q }}" placeholder="Ex.: Silva, Centro...">
+    </label>
+    <label>Bairro
+      <select name="bairro">
+        <option value="">Todos</option>
+        {% for b in d.opcoes.bairros %}<option value="{{ b }}"{% if f.bairro == b %} selected{% endif %}>{{ b }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label>Zona eleitoral
+      <select name="zona">
+        <option value="">Todas</option>
+        {% for z in d.opcoes.zonas %}<option value="{{ z }}"{% if f.zona == z %} selected{% endif %}>{{ z }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Seção eleitoral
+      <select name="secao">
+        <option value="">Todas</option>
+        {% for s in d.opcoes.secoes %}<option value="{{ s }}"{% if f.secao == s %} selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </label>
+    {% if aba == 'sugestoes' %}
+    <label>Confiança
+      <select name="confianca">
+        <option value="">Todas</option>
+        <option value="alta"{% if f.confianca == 'alta' %} selected{% endif %}>Alta</option>
+        <option value="media"{% if f.confianca == 'media' %} selected{% endif %}>Média</option>
+        <option value="baixa"{% if f.confianca == 'baixa' %} selected{% endif %}>Baixa</option>
+      </select>
+    </label>
+    {% endif %}
+    <div class="acoes">
+      <button class="btn btn-sm"><i data-lucide="search" class="icone icone-p"></i>Filtrar</button>
+      <a class="btn btn-sm btn-claro" href="{{ url_for('cruzamentos', aba=aba) }}">Limpar</a>
+    </div>
+  </div>
+</form>
+{% endif %}
+
+{# ------------------------------------------------------------ ABA: NÚCLEOS #}
+{% if aba == 'nucleos' %}
+  {% if d.nucleos %}
+  <div class="nucleos-lista">
+    {% for n in d.nucleos %}
+    <details class="nucleo-card"{% if loop.index <= 3 %} open{% endif %}>
+      <summary>
+        <div class="nucleo-titulo">
+          <strong>{{ n.nome_familia }}</strong>
+          <small class="mudo">{{ n.bairros|join(', ') or 'Sem bairro informado' }}</small>
+        </div>
+        <div class="nucleo-badges">
+          <span class="chip-motivo"><strong>{{ n.total_membros }}</strong> membros</span>
+          <span class="chip-motivo"><strong>{{ n.com_titulo }}</strong> eleitor(es) com título</span>
+          {% if n.mesma_secao %}<span class="etiqueta st-resolvido">Mesma seção</span>{% elif n.secoes|length > 1 %}<span class="etiqueta st-andamento">{{ n.secoes|length }} seções</span>{% endif %}
+          <span class="chip-motivo"><strong>{{ n.total_ajudas }}</strong> ajudas · {{ n.valor_total|reais }}</span>
+          {% if n.pedidos_abertos %}<span class="etiqueta st-pendente">{{ n.pedidos_abertos }} pedido(s)</span>{% endif %}
+        </div>
+      </summary>
+      <div class="nucleo-corpo">
+        {% if n.secoes %}
+        <div class="mudo" style="margin-bottom:.7rem">
+          Distribuição eleitoral:
+          {% for s in n.secoes %}
+            <span class="chip-motivo">Zona {{ s.zona or '?' }} · Seção {{ s.secao or '?' }}: <strong>{{ s.qtd }}</strong></span>
+          {% endfor %}
+          {% if n.sem_titulo %}<span class="chip-motivo">{{ n.sem_titulo }} sem título cadastrado</span>{% endif %}
+        </div>
+        {% endif %}
+        <div class="tabela-wrap-rel" style="margin-top:0">
+          <table class="tabela-simples">
+            <thead>
+              <tr><th>Pessoa</th><th>Vínculos</th><th>Bairro</th><th>Título</th><th>Zona / Seção</th><th>Ajudas</th><th>Valor</th><th></th></tr>
+            </thead>
+            <tbody>
+              {% for m in n.membros %}
+              <tr>
+                <td>
+                  <a class="pessoa-mini" href="{{ url_for('detalhe', pessoa_id=m.id) }}">
+                    {% if m.tem_foto %}<img src="{{ url_for('foto', pessoa_id=m.id) }}" alt="">{% else %}<span class="avatar-mini {{ m.nome|grad }}">{{ m.nome|iniciais }}</span>{% endif %}
+                    <span><strong>{{ m.nome }}</strong>{% if m.idade is not none %}<small style="display:block;color:var(--mudo)">{{ m.idade }} anos</small>{% endif %}</span>
+                  </a>
+                </td>
+                <td class="mudo">{{ m.parentescos|join(', ') or '—' }}</td>
+                <td class="mudo">{{ m.bairro or '—' }}</td>
+                <td>{% if m.titulo_eleitor %}{{ m.titulo_eleitor|titulo }}{% else %}<span class="mudo">—</span>{% endif %}</td>
+                <td>{% if m.zona_eleitoral or m.secao_eleitoral %}Z{{ m.zona_eleitoral or '?' }} · S{{ m.secao_eleitoral or '?' }}{% else %}<span class="mudo">—</span>{% endif %}</td>
+                <td>{{ m.ajudas }}</td>
+                <td>{{ m.valor|reais }}</td>
+                <td>{{ whats(m.telefone, m.nome) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="vazio-grande">
+    <i data-lucide="users" class="icone"></i>
+    <p>Nenhum núcleo familiar encontrado com esses filtros.</p>
+    <p class="mudo">Ligue parentes na aba <a class="link" href="{{ url_for('cruzamentos', aba='sugestoes') }}">Possíveis familiares</a> ou dentro da ficha de cada pessoa.</p>
+  </div>
+  {% endif %}
+
+{# ------------------------------------------------------------ ABA: SUGESTÕES #}
+{% elif aba == 'sugestoes' %}
+  {% if d.sugestoes %}
+  <p class="mudo" style="margin:-.4rem 0 1rem">Pares detectados automaticamente por telefone, endereço, proximidade no mapa, sobrenome, bairro e seção eleitoral. Pares já ligados não aparecem aqui.</p>
+  <div class="sugestoes-lista">
+    {% for s in d.sugestoes %}
+    <div class="sug-card">
+      <div class="sug-par">
+        <div class="pessoa-mini" style="flex:1;min-width:220px">
+          {% if s.pessoa_a.tem_foto %}<img src="{{ url_for('foto', pessoa_id=s.pessoa_a.id) }}" alt="">{% else %}<span class="avatar-mini {{ s.pessoa_a.nome|grad }}">{{ s.pessoa_a.nome|iniciais }}</span>{% endif %}
+          <div class="quem">
+            <a href="{{ url_for('detalhe', pessoa_id=s.pessoa_a.id) }}">{{ s.pessoa_a.nome }}</a>
+            <small>{{ s.pessoa_a.bairro or 'Sem bairro' }}{% if s.pessoa_a.telefone %} · {{ s.pessoa_a.telefone|telefone }}{% endif %}</small>
+            <small>{% if s.pessoa_a.zona_eleitoral or s.pessoa_a.secao_eleitoral %}Z{{ s.pessoa_a.zona_eleitoral or '?' }} · S{{ s.pessoa_a.secao_eleitoral or '?' }}{% else %}Sem seção{% endif %}{% if s.pessoa_a.titulo_eleitor %} · Com título{% endif %}</small>
+          </div>
+        </div>
+        <div class="sug-meio">
+          <i data-lucide="link-2" class="icone"></i>
+          <span class="chip-conf conf-{{ s.confianca }}">{{ 'Alta' if s.confianca == 'alta' else ('Média' if s.confianca == 'media' else 'Baixa') }}</span>
+        </div>
+        <div class="pessoa-mini" style="flex:1;min-width:220px">
+          {% if s.pessoa_b.tem_foto %}<img src="{{ url_for('foto', pessoa_id=s.pessoa_b.id) }}" alt="">{% else %}<span class="avatar-mini {{ s.pessoa_b.nome|grad }}">{{ s.pessoa_b.nome|iniciais }}</span>{% endif %}
+          <div class="quem">
+            <a href="{{ url_for('detalhe', pessoa_id=s.pessoa_b.id) }}">{{ s.pessoa_b.nome }}</a>
+            <small>{{ s.pessoa_b.bairro or 'Sem bairro' }}{% if s.pessoa_b.telefone %} · {{ s.pessoa_b.telefone|telefone }}{% endif %}</small>
+            <small>{% if s.pessoa_b.zona_eleitoral or s.pessoa_b.secao_eleitoral %}Z{{ s.pessoa_b.zona_eleitoral or '?' }} · S{{ s.pessoa_b.secao_eleitoral or '?' }}{% else %}Sem seção{% endif %}{% if s.pessoa_b.titulo_eleitor %} · Com título{% endif %}</small>
+          </div>
+        </div>
+      </div>
+      <div class="sug-rodape">
+        <div class="chips-motivo">
+          {% for m in s.motivos %}<span class="chip-motivo">{{ m }}</span>{% endfor %}
+        </div>
+        <form method="post" action="{{ url_for('ligar_sugestao') }}" class="sug-form">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="pessoa_id" value="{{ s.pessoa_a.id }}">
+          <input type="hidden" name="parente_id" value="{{ s.pessoa_b.id }}">
+          <input type="hidden" name="voltar" value="{{ url_for('cruzamentos', aba='sugestoes', q=f.q, bairro=f.bairro, zona=f.zona, secao=f.secao, confianca=f.confianca) }}">
+          <select name="parentesco" aria-label="Parentesco">
+            {% for x in parentescos %}<option value="{{ x }}">{{ x }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-sm"><i data-lucide="link" class="icone icone-p"></i>Ligar parente</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="vazio-grande">
+    <i data-lucide="sparkles" class="icone"></i>
+    <p>Nenhuma sugestão pendente com esses filtros.</p>
+  </div>
+  {% endif %}
+
+{# ------------------------------------------------------------ ABA: SEÇÕES #}
+{% elif aba == 'secoes' %}
+  {% if d.secoes %}
+  <div class="tabela-wrap-rel">
+    <table class="tabela-simples">
+      <thead>
+        <tr><th>Zona / Seção</th><th>Pessoas</th><th>Com título</th><th>Em família</th><th>Sem família</th><th>Núcleos presentes</th><th>Ajudas</th><th>Valor total</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for s in d.secoes %}
+        <tr>
+          <td><strong>{% if s.zona or s.secao %}Zona {{ s.zona or '?' }} · Seção {{ s.secao or '?' }}{% else %}Sem zona/seção{% endif %}</strong></td>
+          <td>{{ s.total_pessoas }}</td>
+          <td>{{ s.com_titulo }}</td>
+          <td>{{ s.em_familia }}</td>
+          <td class="mudo">{{ s.sem_familia }}</td>
+          <td><strong>{{ s.qtd_nucleos }}</strong></td>
+          <td>{{ s.total_ajudas }}</td>
+          <td>{{ s.valor_total|reais }}</td>
+          <td>
+            {% if s.zona or s.secao %}
+            <a class="link" href="{{ url_for('cruzamentos', aba='nucleos', zona=s.zona, secao=s.secao) }}">Ver núcleos</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="vazio-grande"><i data-lucide="vote" class="icone"></i><p>Nenhuma seção encontrada.</p></div>
+  {% endif %}
+
+{# ------------------------------------------------------------ ABA: DUPLICADOS #}
+{% elif aba == 'duplicados' %}
+  {% if d.duplicados %}
+  <p class="mudo" style="margin:-.4rem 0 1rem">Estes títulos de eleitor aparecem em mais de um cadastro nesta base. Novos cadastros duplicados já são bloqueados automaticamente.</p>
+  {% for dup in d.duplicados %}
+  <div class="cartao" style="border-color:#f5c2b8">
+    <div class="cabecalho-secao" style="margin-bottom:.7rem">
+      <strong class="perigo"><i data-lucide="alert-triangle" class="icone icone-p" style="vertical-align:-3px"></i> Título {{ dup.titulo_eleitor|titulo }}</strong>
+      <span class="mudo">{{ dup.pessoas|length }} cadastros</span>
+    </div>
+    <div class="familia-lista">
+      {% for p in dup.pessoas %}
+      <div class="pessoa-mini">
+        {% if p.tem_foto %}<img src="{{ url_for('foto', pessoa_id=p.id) }}" alt="">{% else %}<span class="avatar-mini {{ p.nome|grad }}">{{ p.nome|iniciais }}</span>{% endif %}
+        <div class="quem">
+          <a href="{{ url_for('detalhe', pessoa_id=p.id) }}">{{ p.nome }}</a>
+          <small>CPF {{ p.cpf|cpf }}{% if p.bairro %} · {{ p.bairro }}{% endif %}</small>
+        </div>
+        {{ whats(p.telefone, p.nome) }}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+  {% else %}
+  <div class="vazio-grande">
+    <i data-lucide="circle-check" class="icone" style="color:var(--ok)"></i>
+    <p>Nenhum título de eleitor duplicado nesta base.</p>
+    <p class="mudo">Novos cadastros com título já existente são bloqueados automaticamente.</p>
+  </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

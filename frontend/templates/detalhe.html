@@ -77,7 +77,45 @@
     </section>
 
     <section class="secao" id="familia">
-      <div class="cabecalho-secao"><h2>Família</h2><span class="mudo">{{ familia|length }} parente(s) cadastrado(s)</span></div>
+      <div class="cabecalho-secao">
+        <h2>Família</h2>
+        <span class="mudo">{{ familia|length }} parente(s) cadastrado(s) · <a class="link" href="{{ url_for('cruzamentos') }}">Ver cruzamentos</a></span>
+      </div>
+
+      {% if cruzamentos.titulo_duplicado_com %}
+      <div class="aviso aviso-erro" style="margin:.6rem 0 1rem">
+        <i data-lucide="alert-triangle" class="icone"></i>
+        <span><strong>Título de eleitor duplicado!</strong> Mesmo número cadastrado em:
+          {% for d in cruzamentos.titulo_duplicado_com %}<a class="link" href="{{ url_for('detalhe', pessoa_id=d.id) }}">{{ d.nome }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.
+        </span>
+      </div>
+      {% endif %}
+
+      {% if cruzamentos.nucleo %}
+      {% set nuc = cruzamentos.nucleo %}
+      <div class="resumo-nucleo">
+        <div class="resumo-nucleo-topo">
+          <strong><i data-lucide="users" class="icone icone-p"></i>{{ nuc.nome_familia }}</strong>
+          {% if nuc.mesma_secao %}<span class="etiqueta st-resolvido">Todos na mesma seção</span>{% elif nuc.secoes|length > 1 %}<span class="etiqueta st-andamento">{{ nuc.secoes|length }} seções diferentes</span>{% endif %}
+        </div>
+        <div class="resumo-nucleo-grid">
+          <div><strong>{{ nuc.total_membros }}</strong><span>membros no núcleo</span></div>
+          <div><strong>{{ nuc.com_titulo }}</strong><span>com título de eleitor</span></div>
+          <div><strong>{{ nuc.total_ajudas }}</strong><span>ajudas somadas</span></div>
+          <div><strong>{{ nuc.valor_total|reais }}</strong><span>valor total à família</span></div>
+          <div><strong>{{ nuc.pedidos_abertos }}</strong><span>pedidos abertos</span></div>
+        </div>
+        {% if nuc.secoes %}
+        <div class="mudo" style="margin-top:.55rem">
+          Seções do núcleo:
+          {% for s in nuc.secoes %}
+            <span class="chip-motivo">Zona {{ s.zona or '?' }} · Seção {{ s.secao or '?' }} ({{ s.qtd }})</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+
       {% if familia %}
       <div class="familia-lista">
         {% for f in familia %}
@@ -92,6 +130,42 @@
         {% endfor %}
       </div>
       {% endif %}
+
+      {% if cruzamentos.sugestoes %}
+      <div class="sugestoes-familia">
+        <h3><i data-lucide="sparkles" class="icone icone-p"></i>Possíveis familiares encontrados automaticamente</h3>
+        {% for s in cruzamentos.sugestoes %}
+        <div class="sug-linha">
+          <div class="pessoa-mini" style="border:0;padding:0;background:none;flex:1;min-width:200px">
+            {% if s.pessoa.tem_foto %}<img src="{{ url_for('foto', pessoa_id=s.pessoa.id) }}" alt="">{% else %}<span class="avatar-mini {{ s.pessoa.nome|grad }}">{{ s.pessoa.nome|iniciais }}</span>{% endif %}
+            <div class="quem">
+              <a href="{{ url_for('detalhe', pessoa_id=s.pessoa.id) }}">{{ s.pessoa.nome }}</a>
+              <small>
+                {% if s.pessoa.bairro %}{{ s.pessoa.bairro }}{% endif %}
+                {% if s.pessoa.zona_eleitoral or s.pessoa.secao_eleitoral %} · Z{{ s.pessoa.zona_eleitoral or '?' }}/S{{ s.pessoa.secao_eleitoral or '?' }}{% endif %}
+                {% if s.pessoa.titulo_eleitor %} · Com título{% endif %}
+              </small>
+              <div class="chips-motivo">
+                <span class="chip-conf conf-{{ s.confianca }}">{{ 'Alta' if s.confianca == 'alta' else ('Média' if s.confianca == 'media' else 'Baixa') }}</span>
+                {% for m in s.motivos %}<span class="chip-motivo">{{ m }}</span>{% endfor %}
+              </div>
+            </div>
+          </div>
+          <form method="post" action="{{ url_for('ligar_sugestao') }}" class="sug-form">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="pessoa_id" value="{{ p.id }}">
+            <input type="hidden" name="parente_id" value="{{ s.pessoa.id }}">
+            <input type="hidden" name="voltar" value="{{ url_for('detalhe', pessoa_id=p.id) }}#familia">
+            <select name="parentesco" aria-label="Parentesco">
+              {% for x in parentescos %}<option value="{{ x }}">{{ x }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-sm btn-claro"><i data-lucide="link" class="icone icone-p"></i>Ligar</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
       <form method="post" action="{{ url_for('adicionar_parente', pessoa_id=p.id) }}" class="form-linha">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <label class="autocompletar" style="grid-column:span 2">Parente (já cadastrado)
