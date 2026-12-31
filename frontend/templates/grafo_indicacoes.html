@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block titulo %}Grafo de indicações — Aluisio{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.css">
+<style>
+#grafo {height: min(70vh, 720px); min-height: 420px; border:1px solid var(--borda,#ddd); border-radius:14px; background:var(--fundo,#fff)}
+.grafo-controles{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin:1rem 0}
+.grafo-controles input{max-width:300px}
+.grafo-legenda{font-size:.88rem;color:var(--texto-suave,#666)}
+</style>
+{% endblock %}
+{% block corpo %}
+<div class="cabecalho-secao">
+ <div><h1>Grafo de indicações</h1>
+ <p class="mudo">Visualização operacional das indicações registradas entre cadastros. As linhas representam relações de indicação, não parentesco nem apoio político.</p></div>
+</div>
+<div class="grafo-controles">
+ <input id="filtro-grafo" class="campo" type="search" placeholder="Localizar pessoa pelo nome">
+ <button class="btn btn-secundario" type="button" id="ajustar-grafo">Ajustar visualização</button>
+ <button class="btn btn-secundario" type="button" id="limpar-grafo">Limpar filtro</button>
+ <span class="grafo-legenda" id="resumo-grafo">Carregando…</span>
+</div>
+<div id="grafo" role="img" aria-label="Grafo interativo das indicações cadastradas"></div>
+<p class="grafo-legenda">Clique em um nó para destacar suas conexões. Arraste os nós para reorganizar o desenho. Os nomes são os cadastrados no sistema.</p>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
+<script>
+(async function(){
+ const resumo=document.getElementById('resumo-grafo');
+ const el=document.getElementById('grafo');
+ try{
+  const resposta=await fetch('/api/grafo-indicacoes');
+  if(!resposta.ok) throw new Error('Não foi possível carregar o grafo.');
+  const dados=await resposta.json();
+  resumo.textContent=(dados.resumo?.pessoas_no_grafo||0)+' pessoas · '+(dados.resumo?.indicacoes_registradas||0)+' indicações registradas';
+  if(!dados.nodes?.length){el.innerHTML='<p style="padding:2rem;text-align:center">Ainda não há indicações suficientes para montar o grafo.</p>';return;}
+  const cy=cytoscape({
+   container:el,elements:[...dados.nodes,...dados.edges],
+   style:[
+    {selector:'node',style:{'label':'data(label)','font-size':11,'text-wrap':'wrap','text-max-width':100,'text-valign':'bottom','text-margin-y':7,'background-color':'#4778a8','color':'#253247','width': 'mapData(indicados_diretos, 0, 10, 24, 48)','height':'mapData(indicados_diretos, 0, 10, 24, 48)','border-width':2,'border-color':'#fff'}},
+    {selector:'edge',style:{'width':1.8,'line-color':'#a8b3c2','target-arrow-color':'#a8b3c2','target-arrow-shape':'triangle','curve-style':'bezier','arrow-scale':.8}},
+    {selector:'.apagado',style:{'opacity':.12}},
+    {selector:'.selecionado',style:{'background-color':'#e28a37','line-color':'#e28a37','target-arrow-color':'#e28a37','opacity':1}}
+   ],
+   layout:{name:'cose',animate:false,fit:true,padding:35,nodeRepulsion:6500,idealEdgeLength:100}
+  });
+  cy.on('tap','node',e=>{
+   const n=e.target, viz=n.closedNeighborhood();
+   cy.elements().addClass('apagado').removeClass('selecionado');
+   viz.removeClass('apagado').addClass('selecionado');
+  });
+  cy.on('tap',e=>{if(e.target===cy)cy.elements().removeClass('apagado selecionado');});
+  document.getElementById('ajustar-grafo').onclick=()=>cy.fit(undefined,35);
+  document.getElementById('limpar-grafo').onclick=()=>{document.getElementById('filtro-grafo').value='';cy.elements().removeClass('apagado selecionado');cy.fit(undefined,35);};
+  document.getElementById('filtro-grafo').addEventListener('input',e=>{
+   const termo=e.target.value.trim().toLocaleLowerCase('pt-BR');
+   cy.nodes().forEach(n=>n.toggleClass('apagado',!!termo&&!n.data('label').toLocaleLowerCase('pt-BR').includes(termo)));
+   cy.edges().forEach(edge=>edge.toggleClass('apagado',!!termo&&(edge.source().hasClass('apagado')||edge.target().hasClass('apagado'))));
+  });
+ }catch(err){resumo.textContent=err.message;el.innerHTML='<p style="padding:2rem">Falha ao montar a visualização. Confira a conexão e tente novamente.</p>';}
+})();
+</script>
+{% endblock %}
