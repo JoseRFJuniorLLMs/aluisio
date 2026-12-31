@@ -134,3 +134,41 @@ def liderancas(db: Session = Depends(get_db)):
         out.append({**_resumo(p), "indicados": x["indicados"], "ajudas_indicados": x["ajudas"],
                     "valor_indicados": x["valor"], "bairros": sorted(x["bairros"])})
     return sorted(out, key=lambda x: (-x["indicados"], -x["valor_indicados"], x["nome"]))
+
+
+
+@r.get("/grafo-indicacoes")
+def grafo_indicacoes(db: Session = Depends(get_db)):
+    """Grafo operacional das indicações registradas, sem dados eleitorais individuais."""
+    pessoas = db.scalars(select(models.Pessoa).order_by(models.Pessoa.nome)).all()
+    por_id = {p.id: p for p in pessoas}
+    contagem = defaultdict(int)
+    for p in pessoas:
+        if p.indicado_por_id in por_id:
+            contagem[p.indicado_por_id] += 1
+
+    ids_relevantes = {
+        p.id for p in pessoas
+        if p.indicado_por_id in por_id or contagem.get(p.id, 0) > 0
+    }
+    nodes = []
+    for pessoa_id in ids_relevantes:
+        p = por_id[pessoa_id]
+        nodes.append({
+            "data": {
+                "id": str(p.id),
+                "label": p.nome,
+                "bairro": p.bairro or "Bairro não informado",
+                "indicados_diretos": contagem.get(p.id, 0),
+            }
+        })
+
+    edges = [
+        {"data": {"id": f"indicacao-{p.indicado_por_id}-{p.id}",
+                  "source": str(p.indicado_por_id), "target": str(p.id),
+                  "label": "indicação registrada"}}
+        for p in pessoas
+        if p.indicado_por_id in ids_relevantes and p.id in ids_relevantes
+    ]
+    return {"nodes": nodes, "edges": edges,
+            "resumo": {"pessoas_no_grafo": len(nodes), "indicacoes_registradas": len(edges)}}
