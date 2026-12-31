@@ -567,3 +567,12 @@ def conta():
             except ErroAPI as e:
                 flash(e.detalhe, "erro")
     return render_template("conta.html")
+
+
+
+# ---------------------------------------------------------------- grafo operacional de indicações
+@app.get("/grafo-indicacoes")
+@login_obrigatorio
+def grafo_indicacoes():
+    dados = api("GET", "/api/grafo-indicacoes").json()
+    return render_template("grafo_indicacoes.html", dados=dados)
