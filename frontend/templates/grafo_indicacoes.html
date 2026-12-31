@@ -30,9 +30,7 @@
  const resumo=document.getElementById('resumo-grafo');
  const el=document.getElementById('grafo');
  try{
-  const resposta=await fetch('/api/grafo-indicacoes');
-  if(!resposta.ok) throw new Error('Não foi possível carregar o grafo.');
-  const dados=await resposta.json();
+  const dados={{ dados|tojson }};
   resumo.textContent=(dados.resumo?.pessoas_no_grafo||0)+' pessoas · '+(dados.resumo?.indicacoes_registradas||0)+' indicações registradas';
   if(!dados.nodes?.length){el.innerHTML='<p style="padding:2rem;text-align:center">Ainda não há indicações suficientes para montar o grafo.</p>';return;}
   const cy=cytoscape({
